@@ -47,7 +47,7 @@ import UIKit
 public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Policy describing how a new banner request is handled when
     /// another banner is already visible or transitioning.
-    public enum ShowPolicy {
+    public enum ShowPolicy: Sendable {
 
         /// Immediately dismisses the current banner and replaces it.
         /// Any queued banners are dropped.
@@ -155,7 +155,6 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         let payload: LucidBannerPayload
         let onTap: ((_ token: Int?, _ stage: LucidBanner.Stage?) -> Void)?
         let viewUI: (LucidBannerState) -> AnyView
-        let token: Int
     }
 
     /// Factory producing the SwiftUI content for the active banner.
@@ -189,27 +188,23 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Root container view hosting the banner.
     private weak var rootView: UIView?
 
-    // MARK: - Lifecycle Flags
+    // MARK: - Lifecycle State
+
+    /// Lifecycle phase of the active banner. See `LucidBannerPhase`.
+    private var phase: LucidBannerPhase = .idle
+
+    /// A dismiss was requested while `presenting`; it runs when the animation ends.
+    private var dismissAfterPresentation = false
+
+    /// A layout pass was requested during an animation; it runs when the animation ends.
+    private var pendingRelayout = false
 
     /// Auto-dismiss scheduling task.
     private var dismissTimer: Task<Void, Never>?
 
-    /// Indicates an active presentation animation.
-    private var isAnimatingIn = false
-
     /// Invalidates callbacks belonging to an earlier presentation.
     private var presentationID = UUID()
-    private var dismissAfterPresentation = false
     private var layoutTask: Task<Void, Never>?
-
-    /// Indicates an active dismissal animation.
-    private var isDismissing = false
-
-    /// Signals a deferred layout pass after animation.
-    private var pendingRelayout = false
-
-    /// Indicates a banner is considered active.
-    private var isPresenting = false
 
     /// Completion handlers waiting for the current banner to fully dismiss.
     private var pendingDismissCompletions: [() -> Void] = []
@@ -246,10 +241,15 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Vertical margin applied relative to the chosen vertical position.
     private var verticalMargin: CGFloat = 0
 
-    // MARK: - Queue
+    // MARK: - Queue & Tokens
 
-    /// FIFO queue of pending banner requests.
-    private var queue: [PendingShow] = []
+    /// Token generation, active token, and FIFO queue of pending requests.
+    private var requests = LucidBannerQueue<PendingShow>()
+
+    /// Token identifying the currently active banner.
+    private var activeToken: Int? {
+        requests.activeToken
+    }
 
     // MARK: - Gestures & Interaction
 
@@ -281,13 +281,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Enables free dragging of the banner.
     private var draggable: Bool = false
 
-    // MARK: - Token & Callbacks
-
-    /// Monotonic counter used to generate banner tokens.
-    private var generation: Int = 0
-
-    /// Token identifying the currently active banner.
-    private var activeToken: Int?
+    // MARK: - Callbacks
 
     /// Tap callback associated with the active banner.
     private var onTap: ((_ token: Int?, _ stage: LucidBanner.Stage?) -> Void)?
@@ -383,8 +377,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ) -> Int {
 
         // Generate a new token up front for deterministic tracking.
-        generation &+= 1
-        let newToken = generation
+        let newToken = requests.makeToken()
 
         if !isSceneInForeground {
             // The scene is in the background: there is nothing to present on.
@@ -401,37 +394,24 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         let pending = PendingShow(
             payload: payload,
             onTap: onTap,
-            viewUI: viewFactory,
-            token: newToken
+            viewUI: viewFactory
         )
 
-        // Handle concurrent presentation according to policy.
-        if window != nil || isPresenting || isDismissing {
-            switch policy {
-            case .drop:
-                // Return the new (never presented) token rather than the active one,
-                // so the caller cannot accidentally update or dismiss a banner it does not own.
-                return newToken
+        // Apply the show policy. With `.drop` the new token is returned even
+        // though it never becomes alive, so the caller cannot accidentally
+        // update or dismiss a banner it does not own.
+        switch requests.submit(pending, token: newToken, policy: policy, isBusy: phase.isBusy) {
+        case .present:
+            presentedVPosition = payload.vPosition
+            applyPending(pending)
+            startShow(with: pending.viewUI)
 
-            case .enqueue:
-                queue.append(pending)
-                return newToken
+        case .replace:
+            dismiss()
 
-            case .replace:
-                queue.removeAll()
-                queue.append(pending)
-                dismiss()
-                return newToken
-            }
+        case .enqueued, .dropped:
+            break
         }
-
-        // No banner active: present immediately.
-        activeToken = newToken
-        presentedVPosition = payload.vPosition
-        applyPending(pending)
-
-        isPresenting = true
-        startShow(with: pending.viewUI)
 
         return newToken
     }
@@ -454,7 +434,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///   - token: Optional token to restrict the update.
     public func update(payload update: LucidBannerPayload.Update, for token: Int? = nil) {
         guard window != nil,
-              token == nil || token == activeToken else {
+              requests.matchesActive(token) else {
             return
         }
 
@@ -542,7 +522,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
                 applyVerticalPositionConstraints(hostView: hostView, root: root)
                 applyHorizontalLayoutConstraints(hostView: hostView, root: root)
 
-                if isAnimatingIn || isDismissing {
+                if phase.isTransitioning {
                     pendingRelayout = true
                 } else {
                     remeasure(animated: true)
@@ -572,7 +552,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         // Layout Pass
 
         if mergeResult.needsRelayout {
-            if isAnimatingIn || isDismissing {
+            if phase.isTransitioning {
                 pendingRelayout = true
             } else {
                 remeasure(animated: true)
@@ -596,7 +576,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         // blocking. Plain text or progress updates are not announced, so frequent
         // updates (counters, percentages) do not flood VoiceOver.
         // While animating in, the presentation completion announces instead.
-        if !isAnimatingIn, !isDismissing {
+        if !phase.isTransitioning {
             let becameBlocking = !oldPayload.blocksTouches && newPayload.blocksTouches
             if becameBlocking || mergeResult.stageChanged {
                 announceForAccessibility(movingFocus: becameBlocking)
@@ -618,7 +598,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///   - token: Optional token restricting the operation.
     ///   - animated: Whether the movement is animated.
     public func move(toX x: CGFloat, y: CGFloat, for token: Int? = nil, animated: Bool = true) {
-        guard window != nil, token == nil || token == activeToken else { return }
+        guard window != nil, requests.matchesActive(token) else { return }
         guard let window, let hostView = hostController?.view else { return }
 
         let frameInWindow = hostView.convert(hostView.bounds, to: window)
@@ -654,7 +634,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///   - token: Optional token restricting the operation.
     ///   - animated: Whether the reset is animated.
     public func resetPosition(for token: Int? = nil, animated: Bool = true) {
-        guard window != nil, token == nil || token == activeToken else { return }
+        guard window != nil, requests.matchesActive(token) else { return }
         guard let hostView = hostController?.view else { return }
 
         let animations = {
@@ -681,7 +661,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// - Parameter token: Optional token validation.
     /// - Returns: The banner frame, or `nil` if not visible.
     public func currentFrameInWindow(for token: Int? = nil) -> CGRect? {
-        guard window != nil, token == nil || token == activeToken else { return nil }
+        guard window != nil, requests.matchesActive(token) else { return nil }
         guard let window, let hostView = hostController?.view else { return nil }
         return hostView.convert(hostView.bounds, to: window)
     }
@@ -691,7 +671,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Intended for advanced integrations requiring direct access
     /// to transforms or layer properties.
     public func currentHostView(for token: Int? = nil) -> UIView? {
-        guard token == nil || token == activeToken else { return nil }
+        guard requests.matchesActive(token) else { return nil }
         return hostController?.view
     }
 
@@ -701,7 +681,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///   - isEnabled: Whether dragging is allowed.
     ///   - token: Optional token validation.
     public func setDraggingEnabled(_ isEnabled: Bool, for token: Int? = nil) {
-        guard window != nil, token == nil || token == activeToken else { return }
+        guard window != nil, requests.matchesActive(token) else { return }
         panGestureRef?.isEnabled = isEnabled
     }
 
@@ -711,7 +691,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// intrinsic content size.
     public func requestRelayout(animated: Bool) {
         guard window != nil else { return }
-        if isAnimatingIn || isDismissing {
+        if phase.isTransitioning {
             pendingRelayout = true
         } else {
             remeasure(animated: animated)
@@ -750,8 +730,8 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// and executed when the current dismissal finishes. In the queued and
     /// stale cases the completion runs immediately.
     public func dismiss(for token: Int? = nil, completion: (() -> Void)? = nil) {
-        if let token, token != activeToken {
-            queue.removeAll { $0.token == token }
+        if let token, requests.status(of: token) != .active {
+            requests.remove(token: token)
             completion?()
             return
         }
@@ -763,13 +743,14 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         dismissTimer?.cancel()
         dismissTimer = nil
 
-        if isPresenting {
+        switch phase {
+        case .presenting:
             dismissAfterPresentation = true
             return
-        }
-
-        if isDismissing {
+        case .dismissing:
             return
+        case .idle, .visible:
+            break
         }
 
         guard let window, let hostView = hostController?.view else {
@@ -781,8 +762,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
 
         let presentationID = self.presentationID
         dismissAfterPresentation = false
-        isPresenting = false
-        isDismissing = true
+        phase = .dismissing
 
         hostView.isUserInteractionEnabled = false
         panGestureRef?.isEnabled = false
@@ -907,7 +887,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///
     /// This is a hard reset of the banner system.
     public func dismissAll(animated: Bool = true, completion: (() -> Void)? = nil) {
-        queue.removeAll()
+        requests.removeAll()
         dismissTimer?.cancel()
         dismissTimer = nil
         layoutTask?.cancel()
@@ -915,8 +895,6 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         presentationID = UUID()
         let resetID = presentationID
         dismissAfterPresentation = false
-        isAnimatingIn = false
-        isPresenting = false
         pendingRelayout = false
 
         if let completion {
@@ -929,7 +907,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
             return
         }
 
-        isDismissing = true
+        phase = .dismissing
         window.onLayoutChange = nil
         window.layer.removeAllAnimations()
         hostController?.view.layer.removeAllAnimations()
@@ -978,10 +956,8 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         panGestureRef = nil
         contentView = nil
         onTap = nil
-        activeToken = nil
-        isAnimatingIn = false
-        isPresenting = false
-        isDismissing = false
+        requests.clearActive()
+        phase = .idle
         dismissAfterPresentation = false
         pendingRelayout = false
         blocksTouches = false
@@ -991,7 +967,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
 
     public func setRespectsSafeArea(_ value: Bool, for token: Int? = nil, animated: Bool = true) {
         guard window != nil,
-              token == nil || token == activeToken,
+              requests.matchesActive(token),
               value != respectsSafeArea else { return }
 
         respectsSafeArea = value
@@ -1015,12 +991,12 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///
     /// Contract:
     /// - Assumes `applyPending(_:)` has already populated all per-banner configuration.
-    /// - Marks the banner as transitioning in (`isAnimatingIn = true`).
+    /// - Moves the lifecycle to `.presenting`.
     /// - Creates window/UI synchronously on the MainActor.
     /// - Auto-dismiss is token-safe and will not affect future banners.
     private func startShow(with viewUI: @escaping (LucidBannerState) -> AnyView) {
         presentationID = UUID()
-        isAnimatingIn = true
+        phase = .presenting
         dismissAfterPresentation = false
         pendingRelayout = false
         contentView = viewUI
@@ -1053,19 +1029,16 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
 
     /// Dequeues and presents the next banner, if possible.
     private func dequeueAndStartIfNeeded() {
-        guard !isPresenting, !isDismissing, window == nil else { return }
+        guard phase == .idle else { return }
         guard isSceneInForeground else {
-            queue.removeAll()
+            requests.removeAll()
             return
         }
-        guard let next = queue.first else { return }
+        guard let next = requests.activateNext()?.element else { return }
 
-        queue.removeFirst()
-        activeToken = next.token
         presentedVPosition = next.payload.vPosition
 
         applyPending(next)
-        isPresenting = true
         startShow(with: next.viewUI)
     }
 
@@ -1165,7 +1138,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
             guard lastBounds != window.bounds || lastInsets != window.safeAreaInsets else { return }
             lastBounds = window.bounds
             lastInsets = window.safeAreaInsets
-            if self.isAnimatingIn || self.isDismissing {
+            if self.phase.isTransitioning {
                 self.pendingRelayout = true
             } else if self.layoutTask == nil {
                 self.layoutTask = Task { @MainActor [weak self, weak window] in
@@ -1246,8 +1219,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
             guard let self, self.presentationID == presentationID,
                   self.window === window else { return }
 
-            self.isAnimatingIn = false
-            self.isPresenting = false
+            self.phase = .visible
 
             // If a dismiss was requested while presenting, execute it now.
             if self.dismissAfterPresentation {
@@ -1669,7 +1641,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Otherwise, the registered callback is invoked with the
     /// active banner token and current stage.
     @objc private func handleBannerTap() {
-        guard !isDismissing else { return }
+        guard phase != .dismissing else { return }
         onTap?(activeToken, state.payload.stage)
     }
 }

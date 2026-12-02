@@ -411,6 +411,16 @@ let onlyIfNonEmpty = rawTitle.nilIfEmpty
 
 `trimmedNilIfEmpty` removes leading/trailing whitespace and returns `nil` for an empty result. `nilIfEmpty` only checks direct emptiness.
 
+## Running the tests
+
+The package targets iOS only, so `swift test` on macOS does not work. Run the Swift Testing suites on an iOS simulator:
+
+```bash
+xcodebuild test -scheme LucidBanner -destination "platform=iOS Simulator,name=iPhone 17"
+```
+
+The tests cover the UI-free logic: token generation and show policies (`LucidBannerQueue`), lifecycle phases (`LucidBannerPhase`), payload normalization and update merging, and stage parsing.
+
 ## License
 
 MIT License. See `LICENSE`.
