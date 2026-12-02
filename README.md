@@ -201,7 +201,7 @@ let token = banner.show(payload: payload, policy: .enqueue, onTap: { token, stag
 | --- | --- |
 | `.enqueue` | Adds the request to the scene-local FIFO queue. |
 | `.replace` | Clears queued requests, dismisses the current banner, then shows the new request. |
-| `.drop` | Ignores the request while a banner is active or transitioning. When an active token exists, that token is returned; otherwise the newly generated token is returned even though no banner is queued. |
+| `.drop` | Ignores the request while a banner is active or transitioning. The newly generated token is returned but never becomes alive, so updates and dismissals with it are no-ops and never affect the active banner. |
 
 ## Configuring a payload
 
@@ -292,19 +292,23 @@ banner.update(payload: .init(progress: 0.9), for: token)
 ## Dismissal and queue control
 
 ```swift
-banner.dismiss()
-await banner.dismissAsync()
+// Dismiss the banner you presented (recommended).
+banner.dismiss(for: token)
+await banner.dismissAsync(for: token)
 
-banner.dismiss(after: 2)
-await banner.dismissAsync(after: 2)
+banner.dismiss(after: 2, for: token)
+await banner.dismissAsync(after: 2, for: token)
+
+// Dismiss whatever banner is active, whoever presented it.
+banner.dismiss()
 
 // Immediately removes the visible banner and clears queued requests.
 banner.dismissAll(animated: false)
 ```
 
-`dismiss()` advances to the next queued request after the current banner finishes dismissing. `dismissAll(animated:)` clears queued requests, cancels pending timers, and removes the visible banner. Pending dismissal completions are resolved during cleanup.
+`dismiss(for:)` advances to the next queued request after the current banner finishes dismissing. Pass the token returned by `show(...)`: if it identifies a queued request, only that request is removed from the queue; if it is stale (already dismissed or dropped), nothing happens and the completion runs immediately. Without a token, `dismiss()` dismisses the active banner regardless of who presented it, which can close another caller's banner. `dismissAll(animated:)` clears queued requests, cancels pending timers, and removes the visible banner. Pending dismissal completions are resolved during cleanup.
 
-`dismiss(after:completion:)` and auto-dismiss share one timer per banner. Scheduling a new delay replaces the previous timer. Changing `autoDismissAfter` to a different positive value starts a new delay; changing it to `0` cancels the timer. Reapplying the same value does not restart the delay.
+`dismiss(after:for:completion:)` and auto-dismiss share one timer per banner. Scheduling a new delay replaces the previous timer. Changing `autoDismissAfter` to a different positive value starts a new delay; changing it to `0` cancels the timer. Reapplying the same value does not restart the delay.
 
 A delayed dismissal’s completion runs after dismissal, or when its delay is cancelled or its banner is no longer active. `dismissAsync(after:)` therefore also returns when the delay is cancelled; its return alone does not guarantee that the banner was dismissed.
 
@@ -322,7 +326,11 @@ func sceneDidDisconnect(_ scene: UIScene) {
 }
 ```
 
-LucidBanner dismisses the visible banner when the application enters the background. Queued requests and pending timers are cleared as part of the reset.
+LucidBanner dismisses the visible banner when its own scene enters the background; other scenes are not affected. Queued requests and pending timers are cleared as part of the reset.
+
+Banners are presented while the scene is in the foreground, active or inactive. This includes a visible but unfocused iPad scene in Split View or Stage Manager. Requests made while the scene is in the background are dropped: the returned token never becomes alive.
+
+The banner window is shown without becoming the key window, so `UIWindowScene.keyWindow`, the first responder and the keyboard of the application's window are unaffected.
 
 ## Alternate variants
 

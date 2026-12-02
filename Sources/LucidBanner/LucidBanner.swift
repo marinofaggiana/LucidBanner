@@ -316,27 +316,43 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         self.scene = scene
         super.init()
 
+        // Observe this scene only: in multi-window environments another
+        // scene going to the background must not reset this banner.
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(appDidEnterBackground),
-            name: UIApplication.didEnterBackgroundNotification,
-            object: nil
+            selector: #selector(sceneDidEnterBackground),
+            name: UIScene.didEnterBackgroundNotification,
+            object: scene
         )
     }
 
-    // MARK: - Application Lifecycle
+    // MARK: - Scene Lifecycle
 
-    /// Handles application backgrounding.
+    /// Handles backgrounding of the owning scene.
     ///
-    /// When the app enters the background, any visible banner is
+    /// When the scene enters the background, any visible banner is
     /// immediately dismissed without animation and all transient
     /// UI resources are released.
     ///
     /// This guarantees that no UIWindow or animation survives
     /// background suspension.
-    @objc private func appDidEnterBackground() {
+    @objc private func sceneDidEnterBackground() {
         Task { @MainActor in
             dismissAll(animated: false)
+        }
+    }
+
+    /// Whether the owning scene is on screen and can present a banner.
+    ///
+    /// `.foregroundInactive` is accepted on purpose: on iPad (Split View,
+    /// Stage Manager) a visible scene without focus is inactive, and scenes
+    /// are briefly inactive during launch and transient system overlays.
+    private var isSceneInForeground: Bool {
+        switch scene.activationState {
+        case .foregroundActive, .foregroundInactive:
+            return true
+        default:
+            return false
         }
     }
 
@@ -370,12 +386,10 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         generation &+= 1
         let newToken = generation
 
-        let isSceneActive = scene.activationState == .foregroundActive
-
-        if !isSceneActive {
-            // Hard reset: drop any queued requests and dismiss any visible banner without animation.
-            queue.removeAll()
-            dismissAll(animated: false)
+        if !isSceneInForeground {
+            // The scene is in the background: there is nothing to present on.
+            // The request is dropped; the returned token never becomes alive.
+            // Any visible banner was already torn down by `sceneDidEnterBackground`.
             return newToken
         }
 
@@ -395,7 +409,9 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         if window != nil || isPresenting || isDismissing {
             switch policy {
             case .drop:
-                return activeToken ?? newToken
+                // Return the new (never presented) token rather than the active one,
+                // so the caller cannot accidentally update or dismiss a banner it does not own.
+                return newToken
 
             case .enqueue:
                 queue.append(pending)
@@ -704,11 +720,28 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: - Public API: Dismissal
 
-    /// Dismisses the active banner and starts the next queued banner, if any.
+    /// Dismisses a banner and starts the next queued banner, if any.
+    ///
+    /// - When `token` is `nil`, the active banner is dismissed, whoever owns it.
+    /// - When `token` identifies the active banner, it is dismissed.
+    /// - When `token` identifies a queued banner, it is removed from the queue
+    ///   without affecting the active one.
+    /// - When `token` is stale (already dismissed, dropped, or unknown),
+    ///   nothing is dismissed.
+    ///
+    /// Pass the token returned by `show(...)` whenever possible, so a caller
+    /// never dismisses a banner presented by someone else.
     ///
     /// If a dismissal is already in progress, the completion is queued
-    /// and executed when the current dismissal finishes.
-    public func dismiss(completion: (() -> Void)? = nil) {
+    /// and executed when the current dismissal finishes. In the queued and
+    /// stale cases the completion runs immediately.
+    public func dismiss(for token: Int? = nil, completion: (() -> Void)? = nil) {
+        if let token, token != activeToken {
+            queue.removeAll { $0.token == token }
+            completion?()
+            return
+        }
+
         if let completion {
             pendingDismissCompletions.append(completion)
         }
@@ -798,10 +831,10 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
-    /// Async variant of `dismiss()`.
-    public func dismissAsync() async {
+    /// Async variant of `dismiss(for:completion:)`.
+    public func dismissAsync(for token: Int? = nil) async {
         await withCheckedContinuation { continuation in
-            dismiss { continuation.resume() }
+            dismiss(for: token) { continuation.resume() }
         }
     }
 
@@ -809,7 +842,15 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     ///
     /// If another banner becomes active before the delay expires,
     /// the dismissal is ignored. Completion also runs when the delay is cancelled.
-    public func dismiss(after seconds: TimeInterval, completion: (() -> Void)? = nil) {
+    ///
+    /// When `token` is provided and does not identify the active banner,
+    /// nothing is scheduled and the completion runs immediately.
+    public func dismiss(after seconds: TimeInterval, for token: Int? = nil, completion: (() -> Void)? = nil) {
+        if let token, token != activeToken {
+            completion?()
+            return
+        }
+
         dismissTimer?.cancel()
 
         dismissTimer = nil
@@ -842,9 +883,9 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     }
 
     /// Async variant of delayed dismissal.
-    public func dismissAsync(after seconds: TimeInterval) async {
+    public func dismissAsync(after seconds: TimeInterval, for token: Int? = nil) async {
         await withCheckedContinuation { continuation in
-            dismiss(after: seconds) { continuation.resume() }
+            dismiss(after: seconds, for: token) { continuation.resume() }
         }
     }
 
@@ -999,7 +1040,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Dequeues and presents the next banner, if possible.
     private func dequeueAndStartIfNeeded() {
         guard !isPresenting, !isDismissing, window == nil else { return }
-        guard scene.activationState == .foregroundActive else {
+        guard isSceneInForeground else {
             queue.removeAll()
             return
         }
@@ -1123,7 +1164,10 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         presentedVPosition = vPosition
         interactionUnlockTime = CACurrentMediaTime() + 0.25
 
-        window.makeKeyAndVisible()
+        // Show the window without making it key: the banner is an overlay and
+        // must not steal key status (first responder, keyboard, keyWindow lookups)
+        // from the application's own window.
+        window.isHidden = false
         window.layoutIfNeeded()
 
         root.layoutIfNeeded()
