@@ -358,7 +358,7 @@ extension BannerDemoModel {
         guard let token = show(
             LucidBannerPayload(
                 title: "Saving…",
-                subtitle: "Touches are blocked meanwhile",
+                subtitle: "Please wait",
                 systemImage: "arrow.triangle.2.circlepath",
                 imageAnimation: .rotate,
                 imageColor: .accentColor,

@@ -30,7 +30,7 @@ final class BannerDemoModel: ObservableObject {
     private(set) var banner: LucidBanner?
 
     /// Coordinator toggling the minimized variant of the active banner.
-    private var coordinator: LucidBannerVariantCoordinator?
+    private(set) var coordinator: LucidBannerVariantCoordinator?
 
     /// Scene this model is attached to.
     var windowScene: UIWindowScene? {
@@ -42,10 +42,15 @@ final class BannerDemoModel: ObservableObject {
     /// Binds the model to the scene of its window.
     func attach(to scene: UIWindowScene) {
         guard banner?.windowScene !== scene else { return }
+        let isFirstAttach = banner == nil
         let banner = LucidBannerRegistry.shared.banner(for: scene)
         self.banner = banner
         coordinator = LucidBannerVariantCoordinator(banner: banner)
         record("Attached to window scene \(scene.session.persistentIdentifier.prefix(8))")
+
+        if isFirstAttach {
+            runLaunchScenario()
+        }
     }
 
     // MARK: - Presentation

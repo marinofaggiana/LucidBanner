@@ -18,11 +18,13 @@ struct ScenarioRow: View {
         Button(action: action) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
+                    // Explicit colors: inside a Button, hierarchical styles
+                    // such as `.primary` resolve to the tint color.
                     Text(title)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
             } icon: {
                 Image(systemName: symbol)

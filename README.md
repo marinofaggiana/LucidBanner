@@ -15,6 +15,27 @@ Author: **Marino Faggiana** • License: **MIT**
 
 > **Experimental API** — LucidBanner is under active development. Public APIs and behavior may change before a stable 1.0 release.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="Docs/screenshots/upload-light.png" alt="Top banner with upload progress and a Cancel button" width="220" /><br /><sub>Progress with live updates</sub></td>
+    <td align="center"><img src="Docs/screenshots/minimized-light.png" alt="Upload banner minimized to a compact pill at the bottom" width="220" /><br /><sub>Minimized variant</sub></td>
+    <td align="center"><img src="Docs/screenshots/hud-light.png" alt="Centered indeterminate HUD saying Saving" width="220" /><br /><sub>Indeterminate HUD</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="Docs/screenshots/error-dark.png" alt="Red error banner at the top in dark mode" width="220" /><br /><sub>Error stage</sub></td>
+    <td align="center"><img src="Docs/screenshots/blocking-dark.png" alt="Centered blocking banner with a Done button in dark mode" width="220" /><br /><sub>Blocking banner</sub></td>
+    <td align="center"><img src="Docs/screenshots/bottom-dark.png" alt="Fixed-width banner centered at the bottom in dark mode" width="220" /><br /><sub>Centered layout at the bottom</sub></td>
+  </tr>
+</table>
+
+The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`), for example:
+
+```bash
+xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
+```
+
 ## Highlights
 
 - **Scene-aware:** each `UIWindowScene` has an independent banner engine, queue, and token space.

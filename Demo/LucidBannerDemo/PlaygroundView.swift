@@ -74,8 +74,8 @@ struct PlaygroundView: View {
                     name: "Playground",
                     minimizable: minimizable,
                     buttonTitle: showsButton ? "Close" : nil,
-                    onButtonTap: { [weak model] token in
-                        model?.dismiss(token: token, reason: "Close button")
+                    onButtonTap: { token in
+                        model.dismiss(token: token, reason: "Close button")
                     }
                 )
             }
