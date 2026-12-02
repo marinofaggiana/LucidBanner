@@ -13,7 +13,7 @@ A scene-scoped, SwiftUI-based banner presentation system for iOS. LucidBanner re
 Originally developed for the **Nextcloud iOS** app.  
 Author: **Marino Faggiana** • License: **MIT**
 
-> **Experimental API** — LucidBanner is under active development. Public APIs and behavior may change before a stable 1.0 release.
+> **Stabilizing toward 1.0** — LucidBanner is used in production by the Nextcloud iOS app. The 0.9 releases may still contain source-breaking API changes before 1.0; they are listed in the release notes.
 
 ## Screenshots
 
@@ -66,7 +66,7 @@ For example, you can declare a tagged version from another package:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.7.1")
+    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.9.0")
 ]
 ```
 
