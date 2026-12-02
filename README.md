@@ -51,6 +51,18 @@ dependencies: [
 
 The library product is named `LucidBanner`. This README describes the current source tree; when using a release tag, consult the README at that tag for its API and behavior.
 
+## Demo app
+
+`Demo/LucidBannerDemo.xcodeproj` is an iOS 17+ app that links this package locally, so it always runs against the current sources. Open it, select the **LucidBannerDemo** scheme and run it on a simulator or device. To sign for a device, set your own team in the target's *Signing & Capabilities*.
+
+It contains:
+
+- **Catalog**: one row per feature — positions, stages, icon animations, `.enqueue` / `.replace` / `.drop`, horizontal layouts, presentation styles, safe area, swipe, drag, touch blocking, tap callbacks, progress, the minimizable variant and an indeterminate HUD.
+- **Playground**: every payload field as a control; show a new banner with any policy, or update the last one live.
+- **Test bench**: manual checks that need a real window scene — key window and keyboard, token-scoped dismissal, multiple windows on iPad, and VoiceOver. Results are written to the event log.
+- **UIKit integration**: the same library used from a `UIViewController`.
+- **Event log**: tokens, `onTap` callbacks and check results.
+
 ## Quick start
 
 Obtain the banner associated with your interface’s `UIWindowScene` from `LucidBannerRegistry`. The registry creates one `LucidBanner` instance per scene and keeps its queue isolated from other windows. Banner, registry, state, and variant coordinator APIs run on the main actor.
