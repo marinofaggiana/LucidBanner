@@ -65,8 +65,12 @@ struct LucidBannerQueueTests {
 
         let first = queue.makeToken()
         let second = queue.makeToken()
-        #expect(queue.submit("first", token: first, policy: .enqueue, isBusy: true) == .enqueued)
-        #expect(queue.submit("second", token: second, policy: .enqueue, isBusy: true) == .enqueued)
+        // Mutating calls cannot run inside #expect: evaluate them first.
+        let firstOutcome = queue.submit("first", token: first, policy: .enqueue, isBusy: true)
+        let secondOutcome = queue.submit("second", token: second, policy: .enqueue, isBusy: true)
+
+        #expect(firstOutcome == .enqueued)
+        #expect(secondOutcome == .enqueued)
 
         #expect(queue.queuedTokens == [first, second])
         #expect(queue.status(of: first) == .queued)
@@ -119,8 +123,11 @@ struct LucidBannerQueueTests {
         _ = queue.submit("first", token: first, policy: .enqueue, isBusy: true)
         _ = queue.submit("second", token: second, policy: .enqueue, isBusy: true)
 
-        #expect(queue.remove(token: first))
-        #expect(!queue.remove(token: first))
+        let removed = queue.remove(token: first)
+        let removedAgain = queue.remove(token: first)
+
+        #expect(removed)
+        #expect(!removedAgain)
         #expect(queue.queuedTokens == [second])
         #expect(queue.activeToken == active)
     }
@@ -146,7 +153,8 @@ struct LucidBannerQueueTests {
     @Test("activateNext on an empty queue returns nil")
     func activateNextEmpty() {
         var queue = LucidBannerQueue<String>()
-        #expect(queue.activateNext().map { $0.token } == nil)
+        let next = queue.activateNext()
+        #expect(next == nil)
     }
 
     @Test("removeAll keeps the active token")
