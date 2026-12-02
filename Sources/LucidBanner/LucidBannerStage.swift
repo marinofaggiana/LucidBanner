@@ -31,7 +31,7 @@ public extension LucidBanner {
     /// `Stage` is intentionally orthogonal to presentation.
     /// It provides a typed signal that the host application
     /// may interpret freely.
-    enum Stage: Equatable {
+    enum Stage: Equatable, Sendable {
 
         /// Represents a successful or completed operation.
         case success

@@ -19,5 +19,10 @@ let package = Package(
             dependencies: [],
             path: "Sources/LucidBanner"
         ),
+        .testTarget(
+            name: "LucidBannerTests",
+            dependencies: ["LucidBanner"],
+            path: "Tests/LucidBannerTests"
+        ),
     ]
 )

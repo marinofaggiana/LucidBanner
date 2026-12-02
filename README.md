@@ -13,7 +13,28 @@ A scene-scoped, SwiftUI-based banner presentation system for iOS. LucidBanner re
 Originally developed for the **Nextcloud iOS** app.  
 Author: **Marino Faggiana** • License: **MIT**
 
-> **Experimental API** — LucidBanner is under active development. Public APIs and behavior may change before a stable 1.0 release.
+> **Stabilizing toward 1.0** — LucidBanner is used in production by the Nextcloud iOS app. The 0.9 releases may still contain source-breaking API changes before 1.0; they are listed in the release notes.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="Docs/screenshots/upload-light.png" alt="Top banner with upload progress and a Cancel button" width="220" /><br /><sub>Progress with live updates</sub></td>
+    <td align="center"><img src="Docs/screenshots/minimized-light.png" alt="Upload banner minimized to a compact pill at the bottom" width="220" /><br /><sub>Minimized variant</sub></td>
+    <td align="center"><img src="Docs/screenshots/hud-light.png" alt="Centered indeterminate HUD saying Saving" width="220" /><br /><sub>Indeterminate HUD</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="Docs/screenshots/error-dark.png" alt="Red error banner at the top in dark mode" width="220" /><br /><sub>Error stage</sub></td>
+    <td align="center"><img src="Docs/screenshots/blocking-dark.png" alt="Centered blocking banner with a Done button in dark mode" width="220" /><br /><sub>Blocking banner</sub></td>
+    <td align="center"><img src="Docs/screenshots/bottom-dark.png" alt="Fixed-width banner centered at the bottom in dark mode" width="220" /><br /><sub>Centered layout at the bottom</sub></td>
+  </tr>
+</table>
+
+The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`), for example:
+
+```bash
+xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
+```
 
 ## Highlights
 
@@ -45,11 +66,23 @@ For example, you can declare a tagged version from another package:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.7.1")
+    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.9.0")
 ]
 ```
 
 The library product is named `LucidBanner`. This README describes the current source tree; when using a release tag, consult the README at that tag for its API and behavior.
+
+## Demo app
+
+`Demo/LucidBannerDemo.xcodeproj` is an iOS 17+ app that links this package locally, so it always runs against the current sources. Open it, select the **LucidBannerDemo** scheme and run it on a simulator or device. To sign for a device, set your own team in the target's *Signing & Capabilities*.
+
+It contains:
+
+- **Catalog**: one row per feature — positions, stages, icon animations, `.enqueue` / `.replace` / `.drop`, horizontal layouts, presentation styles, safe area, swipe, drag, touch blocking, tap callbacks, progress, the minimizable variant and an indeterminate HUD.
+- **Playground**: every payload field as a control; show a new banner with any policy, or update the last one live.
+- **Test bench**: manual checks that need a real window scene — key window and keyboard, token-scoped dismissal, multiple windows on iPad, and VoiceOver. Results are written to the event log.
+- **UIKit integration**: the same library used from a `UIViewController`.
+- **Event log**: tokens, `onTap` callbacks and check results.
 
 ## Quick start
 
@@ -201,7 +234,7 @@ let token = banner.show(payload: payload, policy: .enqueue, onTap: { token, stag
 | --- | --- |
 | `.enqueue` | Adds the request to the scene-local FIFO queue. |
 | `.replace` | Clears queued requests, dismisses the current banner, then shows the new request. |
-| `.drop` | Ignores the request while a banner is active or transitioning. When an active token exists, that token is returned; otherwise the newly generated token is returned even though no banner is queued. |
+| `.drop` | Ignores the request while a banner is active or transitioning. The newly generated token is returned but never becomes alive, so updates and dismissals with it are no-ops and never affect the active banner. |
 
 ## Configuring a payload
 
@@ -292,19 +325,23 @@ banner.update(payload: .init(progress: 0.9), for: token)
 ## Dismissal and queue control
 
 ```swift
-banner.dismiss()
-await banner.dismissAsync()
+// Dismiss the banner you presented (recommended).
+banner.dismiss(for: token)
+await banner.dismissAsync(for: token)
 
-banner.dismiss(after: 2)
-await banner.dismissAsync(after: 2)
+banner.dismiss(after: 2, for: token)
+await banner.dismissAsync(after: 2, for: token)
+
+// Dismiss whatever banner is active, whoever presented it.
+banner.dismiss()
 
 // Immediately removes the visible banner and clears queued requests.
 banner.dismissAll(animated: false)
 ```
 
-`dismiss()` advances to the next queued request after the current banner finishes dismissing. `dismissAll(animated:)` clears queued requests, cancels pending timers, and removes the visible banner. Pending dismissal completions are resolved during cleanup.
+`dismiss(for:)` advances to the next queued request after the current banner finishes dismissing. Pass the token returned by `show(...)`: if it identifies a queued request, only that request is removed from the queue; if it is stale (already dismissed or dropped), nothing happens and the completion runs immediately. Without a token, `dismiss()` dismisses the active banner regardless of who presented it, which can close another caller's banner. `dismissAll(animated:)` clears queued requests, cancels pending timers, and removes the visible banner. Pending dismissal completions are resolved during cleanup.
 
-`dismiss(after:completion:)` and auto-dismiss share one timer per banner. Scheduling a new delay replaces the previous timer. Changing `autoDismissAfter` to a different positive value starts a new delay; changing it to `0` cancels the timer. Reapplying the same value does not restart the delay.
+`dismiss(after:for:completion:)` and auto-dismiss share one timer per banner. Scheduling a new delay replaces the previous timer. Changing `autoDismissAfter` to a different positive value starts a new delay; changing it to `0` cancels the timer. Reapplying the same value does not restart the delay.
 
 A delayed dismissal’s completion runs after dismissal, or when its delay is cancelled or its banner is no longer active. `dismissAsync(after:)` therefore also returns when the delay is cancelled; its return alone does not guarantee that the banner was dismissed.
 
@@ -322,7 +359,23 @@ func sceneDidDisconnect(_ scene: UIScene) {
 }
 ```
 
-LucidBanner dismisses the visible banner when the application enters the background. Queued requests and pending timers are cleared as part of the reset.
+LucidBanner dismisses the visible banner when its own scene enters the background; other scenes are not affected. Queued requests and pending timers are cleared as part of the reset.
+
+Banners are presented while the scene is in the foreground, active or inactive. This includes a visible but unfocused iPad scene in Split View or Stage Manager. Requests made while the scene is in the background are dropped: the returned token never becomes alive.
+
+The banner window is shown without becoming the key window, so `UIWindowScene.keyWindow`, the first responder and the keyboard of the application's window are unaffected.
+
+## Accessibility
+
+LucidBanner does not wrap your content in a single accessibility element: VoiceOver reads the texts and reaches the buttons of your SwiftUI content directly. Give your views the usual accessibility labels and traits. A VoiceOver double-tap on the content still triggers the `onTap` callback.
+
+When VoiceOver is running:
+
+- A non-blocking banner announces its `title`, `subtitle` and `footnote` when it appears, without moving VoiceOver focus.
+- A blocking banner (`blocksTouches: true`) moves VoiceOver focus into the banner, and the rest of the app is hidden from VoiceOver while it is visible.
+- On a banner already on screen, a `stage` change (for example from progress to `.success` or `.error`) is announced again, and turning on `blocksTouches` moves focus into the banner. Plain text and progress updates are not announced, so frequent updates do not flood VoiceOver.
+
+Banners whose payload carries no text (fully custom content) are not announced; set at least a `title` in the payload to get an announcement.
 
 ## Alternate variants
 
@@ -390,6 +443,16 @@ let onlyIfNonEmpty = rawTitle.nilIfEmpty
 ```
 
 `trimmedNilIfEmpty` removes leading/trailing whitespace and returns `nil` for an empty result. `nilIfEmpty` only checks direct emptiness.
+
+## Running the tests
+
+The package targets iOS only, so `swift test` on macOS does not work. Run the Swift Testing suites on an iOS simulator:
+
+```bash
+xcodebuild test -scheme LucidBanner -destination "platform=iOS Simulator,name=iPhone 17"
+```
+
+The tests cover the UI-free logic: token generation and show policies (`LucidBannerQueue`), lifecycle phases (`LucidBannerPhase`), payload normalization and update merging, and stage parsing.
 
 ## License
 
