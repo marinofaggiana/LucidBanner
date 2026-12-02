@@ -588,6 +588,20 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         if shouldRescheduleAutoDismiss {
             scheduleAutoDismiss()
         }
+
+        // Accessibility
+        //
+        // Announce only meaningful transitions of a banner already on screen:
+        // a stage change (e.g. progress → success/error) or the banner becoming
+        // blocking. Plain text or progress updates are not announced, so frequent
+        // updates (counters, percentages) do not flood VoiceOver.
+        // While animating in, the presentation completion announces instead.
+        if !isAnimatingIn, !isDismissing {
+            let becameBlocking = !oldPayload.blocksTouches && newPayload.blocksTouches
+            if becameBlocking || mergeResult.stageChanged {
+                announceForAccessibility(movingFocus: becameBlocking)
+            }
+        }
     }
 
     // MARK: - Public API: Positioning & Inspection
@@ -1127,10 +1141,12 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         host.view.addGestureRecognizer(tap)
 
         // Accessibility
-
-        host.view.isAccessibilityElement = true
-        host.view.accessibilityTraits.insert(.button)
-        host.view.accessibilityLabel = "Banner"
+        //
+        // The host view is deliberately NOT an accessibility element: that would
+        // hide the SwiftUI content (texts, buttons) from VoiceOver behind a single
+        // generic element. The content exposes its own elements instead, and a
+        // VoiceOver double-tap on them still reaches the banner tap recognizer.
+        host.view.isAccessibilityElement = false
 
         // Finalize References
 
@@ -1245,6 +1261,36 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
             } else {
                 self.remeasure(animated: false)
             }
+
+            self.announceForAccessibility(movingFocus: self.blocksTouches)
+        }
+    }
+
+    // MARK: - Internals: Accessibility
+
+    /// Spoken summary of the banner, built from the payload texts.
+    ///
+    /// Returns `nil` when the payload carries no text (e.g. fully custom content).
+    private var accessibilityAnnouncement: String? {
+        let payload = state.payload
+        let parts = [payload.title, payload.subtitle, payload.footnote].compactMap { $0 }
+        return parts.joined(separator: ", ").trimmedNilIfEmpty
+    }
+
+    /// Informs VoiceOver about the banner.
+    ///
+    /// - Parameter movingFocus: When `true` (blocking banners, which behave as a
+    ///   lightweight modal), VoiceOver focus moves into the banner so its content
+    ///   and buttons are read and reachable. Otherwise the banner texts are
+    ///   announced without moving focus away from what the user is doing.
+    private func announceForAccessibility(movingFocus: Bool) {
+        guard UIAccessibility.isVoiceOverRunning,
+              let hostView = hostController?.view else { return }
+
+        if movingFocus {
+            UIAccessibility.post(notification: .screenChanged, argument: hostView)
+        } else if let text = accessibilityAnnouncement {
+            UIAccessibility.post(notification: .announcement, argument: text)
         }
     }
 

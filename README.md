@@ -332,6 +332,18 @@ Banners are presented while the scene is in the foreground, active or inactive. 
 
 The banner window is shown without becoming the key window, so `UIWindowScene.keyWindow`, the first responder and the keyboard of the application's window are unaffected.
 
+## Accessibility
+
+LucidBanner does not wrap your content in a single accessibility element: VoiceOver reads the texts and reaches the buttons of your SwiftUI content directly. Give your views the usual accessibility labels and traits. A VoiceOver double-tap on the content still triggers the `onTap` callback.
+
+When VoiceOver is running:
+
+- A non-blocking banner announces its `title`, `subtitle` and `footnote` when it appears, without moving VoiceOver focus.
+- A blocking banner (`blocksTouches: true`) moves VoiceOver focus into the banner, and the rest of the app is hidden from VoiceOver while it is visible.
+- On a banner already on screen, a `stage` change (for example from progress to `.success` or `.error`) is announced again, and turning on `blocksTouches` moves focus into the banner. Plain text and progress updates are not announced, so frequent updates do not flood VoiceOver.
+
+Banners whose payload carries no text (fully custom content) are not announced; set at least a `title` in the payload to get an announcement.
+
 ## Alternate variants
 
 `LucidBannerVariantCoordinator` manages a standard/alternate visual state for one scene-scoped banner. It does not decide the alternate layout itself: your resolver receives the current window, host view, safe-area insets, state, and token, then returns an optional target point and payload update. Returning to the standard variant reapplies the stored payload through `LucidBannerPayload.Update(from:)`. The restoration helper restores absent optional values as well as presentation style.
