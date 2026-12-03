@@ -53,13 +53,22 @@ public final class LucidBannerVariantCoordinator {
     /// Resolution for the alternate variant.
     ///
     /// - `targetPoint` is optional and expressed in window coordinates.
+    /// - `placement` is optional: when set (and `targetPoint` is `nil`), the
+    ///   coordinator measures the banner after the payload update and picks
+    ///   a free spot automatically, avoiding `LucidBannerObstacles`.
     /// - `payloadUpdate` is optional and applied when entering the alternate variant.
     public struct VariantResolution {
         public let targetPoint: CGPoint?
+        public let placement: LucidBannerPlacement?
         public let payloadUpdate: LucidBannerPayload.Update?
 
-        public init(targetPoint: CGPoint? = nil, payloadUpdate: LucidBannerPayload.Update? = nil) {
+        public init(
+            targetPoint: CGPoint? = nil,
+            placement: LucidBannerPlacement? = nil,
+            payloadUpdate: LucidBannerPayload.Update? = nil
+        ) {
             self.targetPoint = targetPoint
+            self.placement = placement
             self.payloadUpdate = payloadUpdate
         }
     }
@@ -76,6 +85,14 @@ public final class LucidBannerVariantCoordinator {
     private var resolveHandler: ResolveVariantHandler?
     private var orientationObserver: NSObjectProtocol?
     private var standardPayloadSnapshot: LucidBannerPayload?
+
+    /// Anchor chosen by the last automatic placement (hysteresis).
+    private var lastPlacementAnchor: LucidBannerPlacement.Anchor?
+
+    /// Anchor chosen by the last automatic placement, if any.
+    public var currentPlacementAnchor: LucidBannerPlacement.Anchor? {
+        lastPlacementAnchor
+    }
 
     // MARK: - Initialization
 
@@ -156,6 +173,7 @@ public final class LucidBannerVariantCoordinator {
         currentToken = nil
         resolveHandler = nil
         standardPayloadSnapshot = nil
+        lastPlacementAnchor = nil
     }
 
     private func refreshPosition(animated: Bool) {
@@ -171,7 +189,7 @@ public final class LucidBannerVariantCoordinator {
         if state.variant == .alternate {
             guard
                 let resolution = resolvedVariant(for: token, state: state),
-                let point = resolution.targetPoint
+                let point = targetPoint(for: resolution, token: token)
             else { return }
 
             banner.move(
@@ -209,8 +227,8 @@ public final class LucidBannerVariantCoordinator {
         banner.requestRelayout(animated: false)
         banner.currentHostView(for: token)?.transform = .identity
 
-        // Apply explicit movement only if requested.
-        if let point = resolution.targetPoint {
+        // Apply explicit or automatic movement only if requested.
+        if let point = targetPoint(for: resolution, token: token) {
             banner.move(
                 toX: point.x,
                 y: point.y,
@@ -224,6 +242,7 @@ public final class LucidBannerVariantCoordinator {
         guard let token = currentToken else { return }
 
         state.variant = .standard
+        lastPlacementAnchor = nil
 
         // Restore original payload if it was overridden.
         if let snapshot = standardPayloadSnapshot {
@@ -240,6 +259,35 @@ public final class LucidBannerVariantCoordinator {
 
         banner.requestRelayout(animated: false)
         banner.resetPosition(for: token, animated: true)
+    }
+
+    /// Returns the explicit target point, or computes one from `placement`
+    /// using the banner's measured size and the current obstacles.
+    private func targetPoint(for resolution: VariantResolution, token: Int) -> CGPoint? {
+        if let point = resolution.targetPoint {
+            return point
+        }
+        guard let placement = resolution.placement,
+              let hostView = banner.currentHostView(for: token),
+              let window = hostView.window
+        else {
+            return nil
+        }
+
+        // Make sure the size reflects the payload update just applied.
+        window.layoutIfNeeded()
+
+        let safeFrame = window.bounds.inset(by: window.safeAreaInsets)
+        let obstacles = LucidBannerObstacles.frames(in: banner.windowScene, convertedTo: window)
+
+        let result = placement.resolve(
+            bannerSize: hostView.bounds.size,
+            safeFrame: safeFrame,
+            obstacles: obstacles,
+            previous: lastPlacementAnchor
+        )
+        lastPlacementAnchor = result.anchor
+        return result.center
     }
 
     private func resolvedVariant(for token: Int, state: LucidBannerState) -> VariantResolution? {

@@ -54,6 +54,29 @@ final class UIKitDemoViewController: UIViewController {
             stack.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor)
         ])
+
+        addFloatingButton()
+    }
+
+    /// A floating "+" button in the bottom-trailing corner, like the one in
+    /// many file apps. It is marked as an obstacle, so the minimized pill
+    /// is placed away from it automatically.
+    private func addFloatingButton() {
+        var config = UIButton.Configuration.filled()
+        config.image = UIImage(systemName: "plus")
+        config.cornerStyle = .capsule
+        config.buttonSize = .large
+        let fab = UIButton(configuration: config)
+        fab.translatesAutoresizingMaskIntoConstraints = false
+        fab.lucidBannerAvoids = true
+
+        view.addSubview(fab)
+        NSLayoutConstraint.activate([
+            fab.widthAnchor.constraint(equalToConstant: 56),
+            fab.heightAnchor.constraint(equalToConstant: 56),
+            fab.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            fab.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20)
+        ])
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -114,9 +137,10 @@ final class UIKitDemoViewController: UIViewController {
         }
 
         coordinator.register(token: token) { context in
-            let bottomInset = context.safeAreaInsets.bottom + 36
-            return LucidBannerVariantCoordinator.VariantResolution(
-                targetPoint: CGPoint(x: context.bounds.midX, y: context.bounds.maxY - bottomInset),
+            // Minimized: a compact pill placed automatically, away from
+            // tab bars, toolbars and views marked as obstacles.
+            LucidBannerVariantCoordinator.VariantResolution(
+                placement: .automatic,
                 payloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 120))
             )
         }

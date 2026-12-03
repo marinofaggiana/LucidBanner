@@ -107,10 +107,10 @@ final class BannerDemoModel: ObservableObject {
 
         if let coordinator {
             coordinator.register(token: token) { context in
-                // Minimized: a compact pill near the bottom edge.
-                let bottomInset = context.safeAreaInsets.bottom + 36
-                return LucidBannerVariantCoordinator.VariantResolution(
-                    targetPoint: CGPoint(x: context.bounds.midX, y: context.bounds.maxY - bottomInset),
+                // Minimized: a compact pill placed automatically, away from
+                // tab bars, toolbars and views marked as obstacles.
+                LucidBannerVariantCoordinator.VariantResolution(
+                    placement: .automatic,
                     payloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 120))
                 )
             }
