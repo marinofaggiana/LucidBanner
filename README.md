@@ -71,7 +71,7 @@ For example, you can declare a tagged version from another package:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.9.1")
+    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.9.2")
 ]
 ```
 
