@@ -3,8 +3,8 @@
 name: CI
 
 on:
+  # Every branch, so work can be checked before it lands on main.
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
