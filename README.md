@@ -1,3 +1,4 @@
+[![CI](https://github.com/marinofaggiana/LucidBanner/actions/workflows/ci.yml/badge.svg)](https://github.com/marinofaggiana/LucidBanner/actions/workflows/ci.yml)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-iOS_17+-lightgrey.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)

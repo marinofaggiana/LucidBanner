@@ -1,0 +1,7 @@
+# Swift Package Index configuration: https://swiftpackageindex.com/docs/
+# LucidBanner is iOS-only, so documentation is built for iOS.
+version: 1
+builder:
+  configs:
+    - documentation_targets: [LucidBanner]
+      platform: ios
