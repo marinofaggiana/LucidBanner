@@ -66,7 +66,7 @@ For example, you can declare a tagged version from another package:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.9.0")
+    .package(url: "https://github.com/marinofaggiana/LucidBanner.git", from: "0.9.1")
 ]
 ```
 
@@ -81,7 +81,7 @@ It contains:
 - **Catalog**: one row per feature — positions, stages, icon animations, `.enqueue` / `.replace` / `.drop`, horizontal layouts, presentation styles, safe area, swipe, drag, touch blocking, tap callbacks, progress, the minimizable variant and an indeterminate HUD.
 - **Playground**: every payload field as a control; show a new banner with any policy, or update the last one live.
 - **Test bench**: manual checks that need a real window scene — key window and keyboard, token-scoped dismissal, multiple windows on iPad, and VoiceOver. Results are written to the event log.
-- **UIKit integration**: the same library used from a `UIViewController`.
+- **UIKit integration**: the same library used from a `UIViewController`, with a floating + button marked as an obstacle to try automatic placement.
 - **Event log**: tokens, `onTap` callbacks and check results.
 
 ## Quick start
@@ -379,7 +379,7 @@ Banners whose payload carries no text (fully custom content) are not announced; 
 
 ## Alternate variants
 
-`LucidBannerVariantCoordinator` manages a standard/alternate visual state for one scene-scoped banner. It does not decide the alternate layout itself: your resolver receives the current window, host view, safe-area insets, state, and token, then returns an optional target point and payload update. Returning to the standard variant reapplies the stored payload through `LucidBannerPayload.Update(from:)`. The restoration helper restores absent optional values as well as presentation style.
+`LucidBannerVariantCoordinator` manages a standard/alternate visual state for one scene-scoped banner. It does not decide the alternate layout itself: your resolver receives the current window, host view, safe-area insets, state, and token, then returns an optional target point (or an automatic `placement`, see [Automatic placement](#automatic-placement)) and payload update. Returning to the standard variant reapplies the stored payload through `LucidBannerPayload.Update(from:)`. The restoration helper restores absent optional values as well as presentation style.
 
 ```swift
 let coordinator = LucidBannerVariantCoordinator(banner: banner)
