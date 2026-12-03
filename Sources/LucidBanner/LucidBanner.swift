@@ -179,6 +179,13 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Dedicated UIWindow hosting the banner.
     private var window: LucidBannerWindow?
 
+    /// Coordinator notified when the host view size changes, so an
+    /// automatically placed alternate variant can be re-placed.
+    weak var hostSizeObserver: LucidBannerVariantCoordinator?
+
+    /// Last host size reported to `hostSizeObserver`.
+    private var lastReportedHostSize: CGSize = .zero
+
     /// Hosting controller wrapping SwiftUI content.
     private var hostController: UIHostingController<AnyView>?
 
@@ -561,6 +568,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
             UIView.performWithoutAnimation {
                 window.layoutIfNeeded()
             }
+            reportHostSizeIfChanged()
         }
 
         // Auto-dismiss
@@ -1011,6 +1019,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// before presentation.
     private func applyPending(_ p: PendingShow) {
         state.variant = .standard
+        state.isCompact = false
         state.payload = p.payload
 
         presentationStyle = p.payload.presentationStyle
@@ -1379,6 +1388,21 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
                 animations()
             }
         }
+
+        reportHostSizeIfChanged()
+    }
+
+    // MARK: - Internals: Host Size Observation
+
+    /// Notifies `hostSizeObserver` when the host view size changed since
+    /// the last report. Transforms (drag, `move`) do not affect bounds,
+    /// so only real size changes are reported.
+    private func reportHostSizeIfChanged() {
+        guard let size = hostController?.view.bounds.size,
+              size != lastReportedHostSize
+        else { return }
+        lastReportedHostSize = size
+        hostSizeObserver?.hostSizeDidChange()
     }
 
     // MARK: - Internals: Auto-dismiss Scheduling

@@ -56,6 +56,13 @@ open class LucidBannerState: ObservableObject {
     /// Current banner variant.
     @Published public var variant: BannerVariant = .standard
 
+    /// `true` while an automatically placed alternate variant found no
+    /// free spot at its regular size and switched to its compact payload.
+    ///
+    /// Content may react (for example, show only the icon and the
+    /// percentage), but must not mutate it directly.
+    @Published public var isCompact: Bool = false
+
     /// Creates a new banner state with an initial payload.
     public init(payload: LucidBannerPayload) {
         self.payload = payload

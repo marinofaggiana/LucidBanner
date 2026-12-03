@@ -46,7 +46,7 @@ xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario uplo
 - **Flexible placement:** top, center, or bottom placement; stretch, centered, leading, and trailing horizontal layouts.
 - **Interaction controls:** optional swipe-to-dismiss, draggable banners, touch blocking, and tap callbacks.
 - **Presentation styles:** automatic, slide, scale, and fade transitions.
-- **Variant support:** `LucidBannerVariantCoordinator` toggles a banner between standard and alternate variants, applies a resolver-provided payload update, and repositions the active host view.
+- **Variant support:** `LucidBannerVariantCoordinator` toggles a banner between standard and alternate variants, applies a resolver-provided payload update, and repositions the active host view, either at a fixed point or automatically, away from tab bars, toolbars and floating buttons.
 
 ## Requirements
 
@@ -407,6 +407,49 @@ coordinator.register(token: token, resolveVariant: { context in
 The content above retains the coordinator through its tap handler. Returning to the standard variant restores the captured payload, including values changed while the alternate variant was active.
 
 The banner engine remeasures content when the window bounds or safe area change. Call `notifyLayoutChanged(animated:)` when the alternate target position also needs to be recalculated; the coordinator additionally listens for device orientation changes.
+
+### Automatic placement
+
+Every screen and device is different: a tab bar on one screen, a floating button on another, an iPad in Split View, an iPhone in landscape. Instead of a fixed `targetPoint`, return a `placement` and the coordinator finds a free spot itself:
+
+```swift
+coordinator.register(token: token) { _ in
+    .init(
+        placement: .automatic,
+        payloadUpdate: .init(horizontalLayout: .centered(width: 120))
+    )
+}
+```
+
+After applying the payload update, the coordinator measures the banner and tries the anchors in order (bottom center, bottom leading, bottom trailing, then the top ones). An anchor that touches an obstacle slides away from its edge until it is clear (above a tab bar, below a navigation bar). If the slide would exceed a quarter of the usable height (for example, next to a tall side toolbar), the anchor is skipped. The last chosen anchor is kept while it stays free, so the banner does not jump around.
+
+Obstacles come from two sources:
+
+- **System bars, detected automatically:** visible `UITabBar`, `UIToolbar` and `UINavigationBar` in the scene's windows.
+- **Views you mark:** floating buttons, floating toolbars, mini players.
+
+```swift
+// UIKit
+fabButton.lucidBannerAvoids = true
+
+// SwiftUI
+FloatingActionButton()
+    .lucidBannerObstacle()
+```
+
+The banner is measured after the payload update, so larger pills are placed by their real size. When the size changes later (longer text, Dynamic Type), the coordinator re-places the banner automatically.
+
+If no spot is free at the regular size, provide a `compactPayloadUpdate`. The coordinator applies it and sets `state.isCompact = true`, so your content can show less (for example, only the icon). As soon as the regular size fits again, it reapplies `payloadUpdate` and clears `isCompact`. The compact update should only change fields that `payloadUpdate` also sets, typically `horizontalLayout`:
+
+```swift
+.init(
+    placement: .automatic,
+    payloadUpdate: .init(horizontalLayout: .centered(width: 120)),
+    compactPayloadUpdate: .init(horizontalLayout: .centered(width: 56))
+)
+```
+
+Normal content such as lists and grids is not an obstacle: a compact banner may cover scrolling content. Customize the behavior with `LucidBannerPlacement(anchors:margin:spacing:maxShiftFraction:fallbackSize:)`, and call `notifyLayoutChanged(animated:)` when obstacles appear, disappear or move (for example, when a tab bar is hidden). The placement solver is pure geometry, so you can also call `resolve(bannerSize:safeFrame:obstacles:previous:)` directly from your own resolver.
 
 ## Runtime controls and inspection
 
