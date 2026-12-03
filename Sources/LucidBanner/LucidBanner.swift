@@ -622,14 +622,7 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         }
 
         if animated {
-            UIView.animate(
-                withDuration: 0.25,
-                delay: 0,
-                usingSpringWithDamping: 0.85,
-                initialSpringVelocity: 0.5,
-                options: [.beginFromCurrentState, .curveEaseInOut],
-                animations: animations
-            )
+            animateReposition(animations)
         } else {
             animations()
         }
@@ -650,17 +643,26 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         }
 
         if animated {
-            UIView.animate(
-                withDuration: 0.25,
-                delay: 0,
-                usingSpringWithDamping: 0.85,
-                initialSpringVelocity: 0.5,
-                options: [.beginFromCurrentState, .curveEaseInOut],
-                animations: animations
-            )
+            animateReposition(animations)
         } else {
             animations()
         }
+    }
+
+    /// Animation used to move the banner to a new position.
+    ///
+    /// Critically damped: the banner settles on its target without
+    /// overshooting, so a repositioned (e.g. minimized) banner does not
+    /// visibly bounce when it lands.
+    private func animateReposition(_ animations: @escaping () -> Void) {
+        UIView.animate(
+            withDuration: 0.3,
+            delay: 0,
+            usingSpringWithDamping: 1,
+            initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction],
+            animations: animations
+        )
     }
 
     /// Returns the current banner frame in window coordinates,
@@ -1346,13 +1348,20 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         guard let window,
               let hostView = hostController?.view else { return }
 
-        heightConstraint?.isActive = false
-
         let targetWidth = max(hostView.bounds.width, 1)
 
+        // Let SwiftUI apply pending state changes while the height is still
+        // constrained, so the live frame does not change here.
         hostView.invalidateIntrinsicContentSize()
         hostView.setNeedsLayout()
         hostView.layoutIfNeeded()
+
+        // Release the height only for the measurement, with no layout pass in
+        // between. Laying out without the constraint resized the banner to its
+        // natural height for a moment, and the animated pass below then
+        // stretched it back: a visible jitter on every content update, even
+        // when the height did not change at all.
+        heightConstraint?.isActive = false
 
         let targetSize = CGSize(
             width: targetWidth,
