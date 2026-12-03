@@ -141,7 +141,8 @@ final class UIKitDemoViewController: UIViewController {
             // tab bars, toolbars and views marked as obstacles.
             LucidBannerVariantCoordinator.VariantResolution(
                 placement: .automatic,
-                payloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 120))
+                payloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 120)),
+                compactPayloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 56))
             )
         }
 

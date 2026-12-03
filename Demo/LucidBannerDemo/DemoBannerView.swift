@@ -128,7 +128,8 @@ struct DemoBannerView: View {
         HStack(spacing: 6) {
             icon(font: .body.weight(.semibold))
 
-            if let progress = payload.progress {
+            // Compact: no free spot for the full pill, show the icon only.
+            if let progress = payload.progress, !state.isCompact {
                 Text("\(Int(progress * 100))%")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(payload.textColor)

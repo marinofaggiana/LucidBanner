@@ -437,6 +437,18 @@ FloatingActionButton()
     .lucidBannerObstacle()
 ```
 
+The banner is measured after the payload update, so larger pills are placed by their real size. When the size changes later (longer text, Dynamic Type), the coordinator re-places the banner automatically.
+
+If no spot is free at the regular size, provide a `compactPayloadUpdate`. The coordinator applies it and sets `state.isCompact = true`, so your content can show less (for example, only the icon). As soon as the regular size fits again, it reapplies `payloadUpdate` and clears `isCompact`. The compact update should only change fields that `payloadUpdate` also sets, typically `horizontalLayout`:
+
+```swift
+.init(
+    placement: .automatic,
+    payloadUpdate: .init(horizontalLayout: .centered(width: 120)),
+    compactPayloadUpdate: .init(horizontalLayout: .centered(width: 56))
+)
+```
+
 Normal content such as lists and grids is not an obstacle: a compact banner may cover scrolling content. Customize the behavior with `LucidBannerPlacement(anchors:margin:spacing:maxShiftFraction:fallbackSize:)`, and call `notifyLayoutChanged(animated:)` when obstacles appear, disappear or move (for example, when a tab bar is hidden). The placement solver is pure geometry, so you can also call `resolve(bannerSize:safeFrame:obstacles:previous:)` directly from your own resolver.
 
 ## Runtime controls and inspection
