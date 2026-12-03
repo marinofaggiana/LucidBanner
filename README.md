@@ -17,6 +17,11 @@ Author: **Marino Faggiana** • License: **MIT**
 
 ## Screenshots
 
+<p align="center">
+  <img src="Docs/screenshots/placement.gif" alt="An upload banner minimizes to a pill that places itself at the bottom, clear of the floating + button" width="300" /><br />
+  <sub><a href="#automatic-placement">Automatic placement</a>: the minimized pill finds a free spot, away from the + button.</sub>
+</p>
+
 <table>
   <tr>
     <td align="center"><img src="Docs/screenshots/upload-light.png" alt="Top banner with upload progress and a Cancel button" width="220" /><br /><sub>Progress with live updates</sub></td>
