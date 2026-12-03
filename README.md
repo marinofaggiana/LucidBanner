@@ -30,7 +30,7 @@ Author: **Marino Faggiana** • License: **MIT**
   </tr>
 </table>
 
-The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`), for example:
+The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`), for example:
 
 ```bash
 xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
@@ -81,6 +81,7 @@ It contains:
 - **Catalog**: one row per feature — positions, stages, icon animations, `.enqueue` / `.replace` / `.drop`, horizontal layouts, presentation styles, safe area, swipe, drag, touch blocking, tap callbacks, progress, the minimizable variant and an indeterminate HUD.
 - **Playground**: every payload field as a control; show a new banner with any policy, or update the last one live.
 - **Test bench**: manual checks that need a real window scene — key window and keyboard, token-scoped dismissal, multiple windows on iPad, and VoiceOver. Results are written to the event log.
+- **Automatic placement**: a file list with a floating + button marked with `.lucidBannerObstacle()`; the minimized pill keeps away from it, and *Force compact* shows the icon-only fallback.
 - **UIKit integration**: the same library used from a `UIViewController`, with a floating + button marked as an obstacle to try automatic placement.
 - **Event log**: tokens, `onTap` callbacks and check results.
 

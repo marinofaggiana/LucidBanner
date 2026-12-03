@@ -27,6 +27,7 @@ extension BannerDemoModel {
         case hud
         case blocking
         case bottom
+        case placement
     }
 
     func runLaunchScenario() {
@@ -59,12 +60,15 @@ extension BannerDemoModel {
             showLayout(.centered)
         case .minimized:
             simulateUpload(minimizable: true)
+            minimizeActive(after: .seconds(1.5))
+        case .placement:
+            // Opens the Automatic placement screen, then minimizes an upload
+            // next to its floating + button.
+            showsPlacementDemo = true
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(1.5))
-                guard let self,
-                      let token = self.lastToken,
-                      let state = self.banner?.currentState(for: token) else { return }
-                self.coordinator?.handleTap(state)
+                try? await Task.sleep(for: .milliseconds(800))
+                self?.simulateUpload(minimizable: true)
+                self?.minimizeActive(after: .seconds(1.5))
             }
         }
     }

@@ -82,6 +82,9 @@ struct CatalogSections: View {
             ScenarioRow(title: "Minimizable upload", detail: "Tap the banner to minimize it, tap again to restore", symbol: "arrow.down.right.and.arrow.up.left") {
                 model.simulateUpload(minimizable: true)
             }
+            ScenarioRow(title: "Automatic placement", detail: "The minimized pill avoids a floating + button; force compact mode", symbol: "rectangle.portrait.bottomright.inset.filled") {
+                model.showsPlacementDemo = true
+            }
             ScenarioRow(title: "Indeterminate HUD", detail: "Blocking spinner that turns into a success message", symbol: "arrow.triangle.2.circlepath") {
                 model.showHUD()
             }

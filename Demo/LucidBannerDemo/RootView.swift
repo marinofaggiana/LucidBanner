@@ -51,6 +51,9 @@ struct RootView: View {
                 EventLogSection(limit: 20)
             }
             .navigationTitle("LucidBanner")
+            .navigationDestination(isPresented: $model.showsPlacementDemo) {
+                PlacementDemoView()
+            }
         }
         .background {
             WindowSceneReader { scene in

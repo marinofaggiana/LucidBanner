@@ -32,6 +32,14 @@ final class BannerDemoModel: ObservableObject {
     /// Coordinator toggling the minimized variant of the active banner.
     private(set) var coordinator: LucidBannerVariantCoordinator?
 
+    /// When `true`, the minimized pill may only use the bottom-trailing
+    /// corner and cannot slide, which forces the compact payload next to
+    /// an obstacle. Used by the Automatic placement screen.
+    @Published var forceCompactPlacement = false
+
+    /// Opens the Automatic placement screen (also used by `-demoScenario placement`).
+    @Published var showsPlacementDemo = false
+
     /// Scene this model is attached to.
     var windowScene: UIWindowScene? {
         banner?.windowScene
@@ -106,11 +114,14 @@ final class BannerDemoModel: ObservableObject {
         )
 
         if let coordinator {
-            coordinator.register(token: token) { context in
+            coordinator.register(token: token) { [weak self] _ in
                 // Minimized: a compact pill placed automatically, away from
                 // tab bars, toolbars and views marked as obstacles.
-                LucidBannerVariantCoordinator.VariantResolution(
-                    placement: .automatic,
+                let forceCompact = self?.forceCompactPlacement ?? false
+                return LucidBannerVariantCoordinator.VariantResolution(
+                    placement: forceCompact
+                        ? LucidBannerPlacement(anchors: [.bottomTrailing], maxShiftFraction: 0)
+                        : .automatic,
                     payloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 120)),
                     compactPayloadUpdate: LucidBannerPayload.Update(horizontalLayout: .centered(width: 56))
                 )
@@ -121,6 +132,19 @@ final class BannerDemoModel: ObservableObject {
         let status = banner.isAlive(token) ? "visible" : "not alive (queued or dropped)"
         record("\(name): show(policy: .\(policy)) → token \(token), \(status)")
         return token
+    }
+
+    /// Minimizes the last banner after `delay`, as if it had been tapped.
+    func minimizeActive(after delay: Duration) {
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self,
+                  let token = self.lastToken,
+                  let state = self.banner?.currentState(for: token),
+                  state.variant == .standard
+            else { return }
+            self.coordinator?.handleTap(state)
+        }
     }
 
     /// Applies a partial update to a banner.
