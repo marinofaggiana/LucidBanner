@@ -18,8 +18,8 @@ Author: **Marino Faggiana** • License: **MIT**
 ## Screenshots
 
 <p align="center">
-  <img src="Docs/screenshots/placement.gif" alt="An upload banner minimizes to a pill that places itself at the bottom, clear of the floating + button" width="300" /><br />
-  <sub><a href="#automatic-placement">Automatic placement</a>: the minimized pill finds a free spot, away from the + button.</sub>
+  <img src="Docs/screenshots/tour.gif" alt="A tour of LucidBanner: an upload banner with progress that turns into a success message, a blocking Saving HUD that turns into Saved, an error banner, a fixed-width banner at the bottom, and an upload minimized to a pill that places itself clear of a floating + button" width="300" /><br />
+  <sub>Progress and success, a blocking HUD, an error, a centered layout, and <a href="#automatic-placement">automatic placement</a> of the minimized pill.</sub>
 </p>
 
 <table>
@@ -35,7 +35,7 @@ Author: **Marino Faggiana** • License: **MIT**
   </tr>
 </table>
 
-The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`), for example:
+The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`, `tour`), for example:
 
 ```bash
 xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload

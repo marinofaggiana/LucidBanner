@@ -35,7 +35,8 @@ extension BannerDemoModel {
         )
     }
 
-    func showStage(_ option: StageOption) {
+    @discardableResult
+    func showStage(_ option: StageOption) -> Int? {
         let content: (title: String, subtitle: String, symbol: String) = switch option {
         case .success: ("Upload complete", "3 files are now available offline", "checkmark.circle.fill")
         case .error: ("Upload failed", "The server could not be reached", "xmark.octagon.fill")
@@ -43,7 +44,7 @@ extension BannerDemoModel {
         case .info, .none: ("Did you know?", "Banners can carry a semantic stage", "info.circle.fill")
         }
 
-        show(
+        return show(
             LucidBannerPayload(
                 title: content.title,
                 subtitle: content.subtitle,
@@ -302,9 +303,12 @@ extension BannerDemoModel {
 
     /// Simulated upload: progress updates, Cancel button, success stage.
     ///
-    /// - Parameter minimizable: When `true`, tapping the banner minimizes it
-    ///   to a compact pill (alternate variant) and tapping again restores it.
-    func simulateUpload(minimizable: Bool) {
+    /// - Parameters:
+    ///   - minimizable: When `true`, tapping the banner minimizes it
+    ///     to a compact pill (alternate variant) and tapping again restores it.
+    ///   - steps: Number of progress updates, 150 ms apart. Defaults to
+    ///     about 6 s (12 s when minimizable); the tour uses fewer.
+    func simulateUpload(minimizable: Bool, steps: Int? = nil) {
         guard let token = show(
             LucidBannerPayload(
                 title: "Uploading…",
@@ -328,7 +332,7 @@ extension BannerDemoModel {
         ) else { return }
 
         Task { [weak self] in
-            let steps = minimizable ? 80 : 40
+            let steps = max(1, steps ?? (minimizable ? 80 : 40))
             for step in 1...steps {
                 try? await Task.sleep(for: .milliseconds(150))
                 guard let self, self.isAlive(token) else { return }

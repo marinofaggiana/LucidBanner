@@ -28,6 +28,7 @@ extension BannerDemoModel {
         case blocking
         case bottom
         case placement
+        case tour
     }
 
     func runLaunchScenario() {
@@ -70,6 +71,39 @@ extension BannerDemoModel {
                 self?.simulateUpload(minimizable: true)
                 self?.minimizeActive(after: .seconds(1.5))
             }
+        case .tour:
+            runTour()
+        }
+    }
+
+    /// A ~20 s sequence of different banners, for the README GIF:
+    /// upload → success, blocking HUD → saved, error, centered layout at the
+    /// bottom, then a minimized upload placed next to the + button.
+    private func runTour() {
+        Task { [weak self] in
+            // Upload with progress, then the success stage (auto-dismiss 2 s).
+            self?.simulateUpload(minimizable: false, steps: 16)
+            try? await Task.sleep(for: .seconds(5))
+
+            // Blocking HUD that turns into "Saved" (auto-dismiss 1.2 s).
+            self?.showHUD()
+            try? await Task.sleep(for: .seconds(3.8))
+
+            // Error stage, closed after 2 s.
+            let error = self?.showStage(.error)
+            try? await Task.sleep(for: .seconds(2.0))
+            self?.dismiss(token: error, reason: "Tour")
+            try? await Task.sleep(for: .seconds(0.3))
+
+            // Fixed-width banner at the bottom (auto-dismiss 2.5 s).
+            self?.showLayout(.centered)
+            try? await Task.sleep(for: .seconds(2.9))
+
+            // Automatic placement: minimize an upload next to the + button.
+            self?.showsPlacementDemo = true
+            try? await Task.sleep(for: .seconds(0.9))
+            self?.simulateUpload(minimizable: true)
+            self?.minimizeActive(after: .seconds(1.5))
         }
     }
 }
