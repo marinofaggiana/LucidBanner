@@ -40,6 +40,9 @@ final class BannerDemoModel: ObservableObject {
     /// Opens the Automatic placement screen (also used by `-demoScenario placement`).
     @Published var showsPlacementDemo = false
 
+    /// Opens the Minimizing tab bar screen (also used by `-demoScenario tabbar`).
+    @Published var showsTabBarDemo = false
+
     /// Scene this model is attached to.
     var windowScene: UIWindowScene? {
         banner?.windowScene

@@ -16,7 +16,9 @@
 //  Responsibilities:
 //  - Toggle between standard and alternate variants.
 //  - Snapshot and restore payload overrides safely.
-//  - Recompute alternate positioning when layout changes.
+//  - Recompute alternate positioning when layout changes, including
+//    bars that move or resize on their own (for example, a tab bar that
+//    minimizes on scroll).
 //  - Maintain token safety against stale banners.
 //
 //  Invariants:
@@ -107,6 +109,16 @@ public final class LucidBannerVariantCoordinator {
     /// Guards against re-entrant size notifications while the
     /// coordinator itself is changing payload or layout.
     private var isAdjustingLayout = false
+
+    /// Obstacle frames used by the last automatic placement.
+    private var lastObstacleFrames: [CGRect] = []
+
+    /// Polls the obstacles while an automatically placed alternate variant
+    /// is visible, so bars that move or resize on their own are followed.
+    private var obstacleTimer: Timer?
+
+    /// How often obstacles are checked while the alternate variant is visible.
+    private static let obstacleCheckInterval: TimeInterval = 0.1
 
     /// Anchor chosen by the last automatic placement, if any.
     public var currentPlacementAnchor: LucidBannerPlacement.Anchor? {
@@ -210,6 +222,7 @@ public final class LucidBannerVariantCoordinator {
         lastPlacementAnchor = nil
         usesAutomaticPlacement = false
         compactRegularSize = nil
+        stopTrackingObstacles()
         if banner.hostSizeObserver === self {
             banner.hostSizeObserver = nil
         }
@@ -291,6 +304,7 @@ public final class LucidBannerVariantCoordinator {
         lastPlacementAnchor = nil
         usesAutomaticPlacement = false
         compactRegularSize = nil
+        stopTrackingObstacles()
 
         // Restore original payload if it was overridden.
         if let snapshot = standardPayloadSnapshot {
@@ -317,6 +331,7 @@ public final class LucidBannerVariantCoordinator {
     private func targetPoint(for resolution: VariantResolution, token: Int) -> CGPoint? {
         if let point = resolution.targetPoint {
             usesAutomaticPlacement = false
+            stopTrackingObstacles()
             return point
         }
         guard let placement = resolution.placement,
@@ -328,6 +343,7 @@ public final class LucidBannerVariantCoordinator {
         }
 
         usesAutomaticPlacement = true
+        startTrackingObstacles()
 
         let wasAdjusting = isAdjustingLayout
         isAdjustingLayout = true
@@ -368,12 +384,82 @@ public final class LucidBannerVariantCoordinator {
         size: CGSize,
         in window: UIWindow
     ) -> LucidBannerPlacement.Resolution {
-        placement.resolve(
+        let obstacles = LucidBannerObstacles.frames(in: banner.windowScene, convertedTo: window)
+        lastObstacleFrames = obstacles
+        return placement.resolve(
             bannerSize: size,
             safeFrame: window.bounds.inset(by: window.safeAreaInsets),
-            obstacles: LucidBannerObstacles.frames(in: banner.windowScene, convertedTo: window),
+            obstacles: obstacles,
             previous: lastPlacementAnchor
         )
+    }
+
+    // MARK: - Obstacle Tracking
+
+    // Some bars change their frame without any notification: on iOS 26 a
+    // tab bar with `tabBarMinimizeBehavior` collapses while the user
+    // scrolls and expands again later. A pill placed above the full bar
+    // would float over content, and a pill placed above the collapsed bar
+    // would end up on top of it once it expands. While the pill is visible,
+    // a light timer compares the obstacle frames with the ones used for
+    // the last placement and re-places the pill when they change.
+
+    private func startTrackingObstacles() {
+        guard obstacleTimer == nil else { return }
+
+        let timer = Timer(timeInterval: Self.obstacleCheckInterval, repeats: true) { [weak self] timer in
+            // The coordinator is gone: stop polling.
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            // Scheduled on the main run loop, so this runs on the main thread.
+            MainActor.assumeIsolated {
+                self.checkObstacles()
+            }
+        }
+        // `.common` keeps the timer firing while a scroll view is tracking,
+        // which is exactly when a tab bar minimizes.
+        RunLoop.main.add(timer, forMode: .common)
+        obstacleTimer = timer
+    }
+
+    private func stopTrackingObstacles() {
+        obstacleTimer?.invalidate()
+        obstacleTimer = nil
+        lastObstacleFrames = []
+    }
+
+    private func checkObstacles() {
+        guard usesAutomaticPlacement,
+              !isAdjustingLayout,
+              let token = currentToken,
+              banner.isAlive(token),
+              banner.currentState(for: token)?.variant == .alternate,
+              let window = banner.currentHostView(for: token)?.window
+        else {
+            stopTrackingObstacles()
+            return
+        }
+
+        let frames = LucidBannerObstacles.frames(in: banner.windowScene, convertedTo: window)
+        guard Self.obstaclesChanged(from: lastObstacleFrames, to: frames) else { return }
+
+        refreshPosition(animated: true)
+    }
+
+    /// Whether two obstacle lists differ by more than half a point,
+    /// so sub-pixel noise does not trigger a re-placement.
+    nonisolated static func obstaclesChanged(from old: [CGRect], to new: [CGRect]) -> Bool {
+        guard old.count == new.count else { return true }
+        let tolerance: CGFloat = 0.5
+        for (a, b) in zip(old, new) {
+            if abs(a.minX - b.minX) > tolerance || abs(a.minY - b.minY) > tolerance ||
+                abs(a.width - b.width) > tolerance || abs(a.height - b.height) > tolerance {
+                return true
+            }
+        }
+        return false
     }
 
     private func resolvedVariant(for token: Int, state: LucidBannerState) -> VariantResolution? {

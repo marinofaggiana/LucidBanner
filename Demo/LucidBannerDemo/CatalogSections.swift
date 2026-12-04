@@ -85,6 +85,9 @@ struct CatalogSections: View {
             ScenarioRow(title: "Automatic placement", detail: "The minimized pill avoids a floating + button; force compact mode", symbol: "rectangle.portrait.bottomright.inset.filled") {
                 model.showsPlacementDemo = true
             }
+            ScenarioRow(title: "Minimizing tab bar", detail: "The pill follows a tab bar that collapses on scroll (iOS 26)", symbol: "dock.rectangle") {
+                model.showsTabBarDemo = true
+            }
             ScenarioRow(title: "Indeterminate HUD", detail: "Blocking spinner that turns into a success message", symbol: "arrow.triangle.2.circlepath") {
                 model.showHUD()
             }

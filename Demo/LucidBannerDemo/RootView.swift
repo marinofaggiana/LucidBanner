@@ -61,6 +61,10 @@ struct RootView: View {
             }
             .frame(width: 0, height: 0)
         }
+        .fullScreenCover(isPresented: $model.showsTabBarDemo) {
+            TabBarDemoView()
+                .environmentObject(model)
+        }
         .environmentObject(model)
     }
 }

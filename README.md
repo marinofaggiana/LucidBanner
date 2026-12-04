@@ -36,7 +36,7 @@ Author: **Marino Faggiana** • License: **MIT**
   </tr>
 </table>
 
-The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`, `tour`), for example:
+The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`, `tabbar`, `tour`), for example:
 
 ```bash
 xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
@@ -88,6 +88,7 @@ It contains:
 - **Playground**: every payload field as a control; show a new banner with any policy, or update the last one live.
 - **Test bench**: manual checks that need a real window scene — key window and keyboard, token-scoped dismissal, multiple windows on iPad, and VoiceOver. Results are written to the event log.
 - **Automatic placement**: a file list with a floating + button marked with `.lucidBannerObstacle()`; the minimized pill keeps away from it, and *Force compact* shows the icon-only fallback.
+- **Minimizing tab bar** (iOS 26): a `TabView` with `tabBarMinimizeBehavior(.onScrollDown)`; the minimized pill follows the tab bar as it collapses and expands.
 - **UIKit integration**: the same library used from a `UIViewController`, with a floating + button marked as an obstacle to try automatic placement.
 - **Event log**: tokens, `onTap` callbacks and check results.
 
@@ -432,7 +433,7 @@ After applying the payload update, the coordinator measures the banner and tries
 
 Obstacles come from two sources:
 
-- **System bars, detected automatically:** visible `UITabBar`, `UIToolbar` and `UINavigationBar` in the scene's windows.
+- **System bars, detected automatically:** visible `UITabBar`, `UIToolbar` and `UINavigationBar` in the scene's windows. For a tab bar, only the area its visible content covers counts, so on iOS 26 a tab bar minimized on scroll is measured at its collapsed size.
 - **Views you mark:** floating buttons, floating toolbars, mini players.
 
 ```swift
@@ -446,6 +447,8 @@ FloatingActionButton()
 
 The banner is measured after the payload update, so larger pills are placed by their real size. When the size changes later (longer text, Dynamic Type), the coordinator re-places the banner automatically.
 
+Obstacles are also followed while the pill is visible. Some bars change size on their own: on iOS 26, a tab bar with `tabBarMinimizeBehavior(.onScrollDown)` collapses while the user scrolls and expands again later. The coordinator checks the obstacles every 0.1 s while an automatically placed pill is on screen, and moves it when they change: down next to the collapsed tab bar, back up when it expands. The check stops as soon as the banner returns to its standard variant or is dismissed.
+
 If no spot is free at the regular size, provide a `compactPayloadUpdate`. The coordinator applies it and sets `state.isCompact = true`, so your content can show less (for example, only the icon). As soon as the regular size fits again, it reapplies `payloadUpdate` and clears `isCompact`. The compact update should only change fields that `payloadUpdate` also sets, typically `horizontalLayout`:
 
 ```swift
@@ -456,7 +459,9 @@ If no spot is free at the regular size, provide a `compactPayloadUpdate`. The co
 )
 ```
 
-Normal content such as lists and grids is not an obstacle: a compact banner may cover scrolling content. Customize the behavior with `LucidBannerPlacement(anchors:margin:spacing:maxShiftFraction:fallbackSize:)`, and call `notifyLayoutChanged(animated:)` when obstacles appear, disappear or move (for example, when a tab bar is hidden). The placement solver is pure geometry, so you can also call `resolve(bannerSize:safeFrame:obstacles:previous:)` directly from your own resolver.
+Normal content such as lists and grids is not an obstacle: a compact banner may cover scrolling content. Customize the behavior with `LucidBannerPlacement(anchors:margin:spacing:maxShiftFraction:fallbackSize:)`, Obstacles that appear, disappear or move are picked up by the periodic check; call `notifyLayoutChanged(animated:)` to re-place the pill right away (for example, just after hiding a tab bar). The placement solver is pure geometry, so you can also call `resolve(bannerSize:safeFrame:obstacles:previous:)` directly from your own resolver.
+
+> **Tip:** for a persistent mini bar that belongs to a SwiftUI `TabView` (for example, a mini player), iOS 26 also offers `tabViewBottomAccessory`: it sits above the tab bar, moves inline when the bar collapses, and `tabViewBottomAccessoryPlacement` tells your view where it is. LucidBanner lives in its own window above the app instead, so it also works from UIKit, outside a `TabView`, and for transient banners such as uploads and errors.
 
 ## Runtime controls and inspection
 

@@ -7,10 +7,21 @@ contain source-breaking changes; they are always listed under **Changed**.
 
 ## [Unreleased]
 
+### Fixed
+- An automatically placed pill now follows a tab bar that minimizes on
+  scroll (iOS 26 `tabBarMinimizeBehavior`). A tab bar is measured by the
+  area its visible content covers, since the `UITabBar` keeps its full
+  frame when it collapses, and the obstacles are checked while the pill is
+  visible, so it moves down next to the collapsed bar and back up when the
+  bar expands, instead of floating over content or covering the bar.
+
 ### Added
 - GitHub Actions CI: unit tests on an iOS simulator and a build of the demo app.
 - `.spi.yml` for documentation on the Swift Package Index.
 - This changelog.
+
+### Demo
+- A *Minimizing tab bar* screen and `-demoScenario tabbar`.
 
 ## [0.9.2] - 2026-12-03
 

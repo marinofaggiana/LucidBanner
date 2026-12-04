@@ -10,6 +10,9 @@
 //  Two sources:
 //  - System bars detected automatically in the scene's app windows:
 //    UITabBar, UIToolbar and UINavigationBar (visible ones only).
+//    For a tab bar, only the area its visible content covers counts:
+//    on iOS 26 a tab bar that minimizes on scroll keeps its full frame
+//    and only shrinks its content to a small button.
 //  - Views the app marks explicitly: floating buttons, floating
 //    toolbars, mini players, anything a heuristic cannot know about.
 //
@@ -77,7 +80,11 @@ public enum LucidBannerObstacles {
     private static func collectSystemBars(in view: UIView, into result: inout [CGRect], target: UIWindow) {
         guard !view.isHidden, view.alpha > 0.01 else { return }
 
-        if view is UITabBar || view is UIToolbar || view is UINavigationBar {
+        if let tabBar = view as? UITabBar {
+            if let rect = convert(coveredRect(of: tabBar), in: tabBar, to: target) { result.append(rect) }
+            return
+        }
+        if view is UIToolbar || view is UINavigationBar {
             if let rect = convert(view, to: target) { result.append(rect) }
             return
         }
@@ -101,17 +108,37 @@ public enum LucidBannerObstacles {
         return true
     }
 
+    /// The part of `tabBar` its visible content covers, in its own bounds.
+    ///
+    /// On iOS 26, `tabBarMinimizeBehavior` collapses the bar to a small
+    /// button while the user scrolls, but the `UITabBar` itself keeps its
+    /// full frame: only its direct subviews are hidden or shown. Their union
+    /// is the area really covered. Older tab bars fill their bounds with a
+    /// background view, so the result there is the whole bar.
+    static func coveredRect(of tabBar: UITabBar) -> CGRect {
+        let covered = tabBar.subviews
+            .filter { !$0.isHidden && $0.alpha > 0.01 && !$0.frame.isEmpty }
+            .reduce(CGRect.null) { $0.union($1.frame) }
+            .intersection(tabBar.bounds)
+        return covered.isNull || covered.isEmpty ? tabBar.bounds : covered
+    }
+
     /// Converts through screen space, so views living in another window
     /// of the same scene map correctly onto the banner window.
     private static func convert(_ view: UIView, to target: UIWindow) -> CGRect? {
+        convert(view.bounds, in: view, to: target)
+    }
+
+    /// Converts `rect`, expressed in `view`'s bounds, onto `target`.
+    private static func convert(_ rect: CGRect, in view: UIView, to target: UIWindow) -> CGRect? {
         guard let screen = view.window?.windowScene?.screen else { return nil }
         let space = screen.coordinateSpace
-        let onScreen = view.convert(view.bounds, to: space)
-        let rect = target.convert(onScreen, from: space)
-        guard !rect.isNull, !rect.isEmpty,
-              rect.intersects(target.bounds)
+        let onScreen = view.convert(rect, to: space)
+        let converted = target.convert(onScreen, from: space)
+        guard !converted.isNull, !converted.isEmpty,
+              converted.intersects(target.bounds)
         else { return nil }
-        return rect
+        return converted
     }
 }
 
