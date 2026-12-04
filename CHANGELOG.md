@@ -7,6 +7,8 @@ contain source-breaking changes; they are always listed under **Changed**.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-04
+
 ### Fixed
 - An automatically placed pill now follows a tab bar that minimizes on
   scroll (iOS 26 `tabBarMinimizeBehavior`). A tab bar is measured by the
@@ -109,7 +111,8 @@ contain source-breaking changes; they are always listed under **Changed**.
 
 First tagged release.
 
-[Unreleased]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.2...HEAD
+[Unreleased]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.3...HEAD
+[0.9.3]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.2...0.9.3
 [0.9.2]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/marinofaggiana/LucidBanner/compare/0.8.0...0.9.0
