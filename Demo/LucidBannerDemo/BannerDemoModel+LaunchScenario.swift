@@ -28,6 +28,7 @@ extension BannerDemoModel {
         case blocking
         case bottom
         case placement
+        case tabbar
         case tour
     }
 
@@ -69,6 +70,15 @@ extension BannerDemoModel {
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(800))
                 self?.simulateUpload(minimizable: true)
+                self?.minimizeActive(after: .seconds(1.5))
+            }
+        case .tabbar:
+            // Opens the Minimizing tab bar screen, then minimizes a long upload
+            // above its tab bar.
+            showsTabBarDemo = true
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(800))
+                self?.simulateUpload(minimizable: true, steps: 200)
                 self?.minimizeActive(after: .seconds(1.5))
             }
         case .tour:
