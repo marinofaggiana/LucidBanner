@@ -1,5 +1,6 @@
-# Builds LucidBanner, runs its unit tests on an iOS simulator, and builds the
-# demo app. The package is iOS-only, so `swift test` on macOS cannot be used.
+# Lints the sources, builds LucidBanner, runs its unit tests on an iOS
+# simulator, and builds the demo app. The package is iOS-only, so
+# `swift test` on macOS cannot be used.
 name: CI
 
 on:
@@ -13,6 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: SwiftLint
+    runs-on: ubuntu-latest
+    # Same SwiftLint version as local development, so both report the same.
+    container: ghcr.io/realm/swiftlint:0.65.1
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lint
+        run: swiftlint lint --reporter github-actions-logging
+
   test:
     name: Unit tests
     runs-on: macos-latest
