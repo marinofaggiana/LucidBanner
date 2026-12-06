@@ -509,6 +509,10 @@ xcodebuild test -scheme LucidBanner -destination "platform=iOS Simulator,name=iP
 
 The tests cover the UI-free logic: token generation and show policies (`LucidBannerQueue`), lifecycle phases (`LucidBannerPhase`), payload normalization and update merging, and stage parsing.
 
+## Questions and feedback
+
+Have a question, an idea, or want to show how you use LucidBanner? Join the [Discussions](https://github.com/marinofaggiana/LucidBanner/discussions). For bugs, please [open an issue](https://github.com/marinofaggiana/LucidBanner/issues).
+
 ## License
 
 MIT License. See `LICENSE`.
