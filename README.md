@@ -9,12 +9,15 @@
 
 # LucidBanner
 
-A scene-scoped, SwiftUI-based banner presentation system for iOS. LucidBanner renders transient content in a dedicated `UIWindow`, above the app interface, while keeping presentation lifecycle, queueing, gestures, layout, and updates outside the SwiftUI view.
+**Banners, toasts and progress HUDs for SwiftUI apps on iOS.** You write the banner as an ordinary SwiftUI view; LucidBanner shows it above your whole interface, queues it, updates it live and dismisses it.
 
-Originally developed for the **Nextcloud iOS** app.  
+Used in production by the [Nextcloud iOS app](https://apps.apple.com/app/nextcloud/id1125420102), where it reports upload progress and shows saving HUDs.
+
+Under the hood, each `UIWindowScene` gets a dedicated `UIWindow` above the app interface, and presentation lifecycle, queueing, gestures, layout and updates stay outside your SwiftUI view.
+
 Author: **Marino Faggiana** • License: **MIT**
 
-> **Stabilizing toward 1.0** — LucidBanner is used in production by the Nextcloud iOS app. The 0.9 releases may still contain source-breaking API changes before 1.0; they are listed in the release notes.
+> **Stabilizing toward 1.0** — The 0.9 releases may still contain source-breaking API changes before 1.0; they are listed in the release notes.
 
 ## Screenshots
 
@@ -41,6 +44,18 @@ The screenshots come from the [demo app](#demo-app). Each one can be reproduced 
 ```bash
 xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
 ```
+
+## Why LucidBanner
+
+Most toast libraries attach the toast to the view that presents it. That works until a banner has to outlive that view: an upload that keeps reporting progress while the user navigates, a message from background work that has no view to attach to, or two iPad windows that should not share one banner. LucidBanner is built for those cases:
+
+- **It lives above your app, not inside a view.** Each scene gets its own window, engine and queue, so a banner stays on screen across navigation and sheets, and iPad windows stay independent.
+- **One banner can tell the whole story.** Keep the token returned by `show` and move the same banner from progress to success or error, without dismissing it and showing a new one.
+- **It is predictable when several things happen at once.** Every request says whether to `.enqueue`, `.replace` the current banner, or `.drop`.
+- **It stays out of the way.** A minimized banner can place itself clear of tab bars, toolbars and floating buttons, including tab bars that minimize on scroll.
+- **It is built for Swift 6.** A main-actor API under strict concurrency, and VoiceOver announcements that do not fire on every progress update.
+
+**When another library may fit better.** LucidBanner has no built-in banner styles: you provide the SwiftUI view. If you want a ready-made look in one line of code, [AlertToast](https://github.com/elai950/AlertToast) (a SwiftUI modifier) or [Drops](https://github.com/omaralbeik/Drops) (Apple-style drops) is quicker to adopt. If you support iOS versions before 17 or want a large catalog of built-in layouts, [SwiftMessages](https://github.com/SwiftKickMobile/SwiftMessages) is a mature choice.
 
 ## Highlights
 
