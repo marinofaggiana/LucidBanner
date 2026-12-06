@@ -136,7 +136,7 @@ final class UIKitDemoViewController: UIViewController {
             )
         }
 
-        coordinator.register(token: token) { context in
+        coordinator.register(token: token) { _ in
             // Minimized: a compact pill placed automatically, away from
             // tab bars, toolbars and views marked as obstacles.
             LucidBannerVariantCoordinator.VariantResolution(

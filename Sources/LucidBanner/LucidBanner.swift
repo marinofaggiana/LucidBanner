@@ -1678,4 +1678,3 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         onTap?(activeToken, state.payload.stage)
     }
 }
-
