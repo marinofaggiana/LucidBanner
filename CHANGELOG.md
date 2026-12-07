@@ -16,7 +16,7 @@ contain source-breaking changes; they are always listed under **Changed**.
   outside the safe area (`respectsSafeArea: false`) is not moved.
 
 ### Demo
-- `-demoScenario drag` shows the draggable banner, used to record the
+- `-demoScenario drag` starts a long draggable upload, used to record the
   README drag GIF.
 
 ## [0.9.3] - 2026-12-04

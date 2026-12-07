@@ -308,7 +308,9 @@ extension BannerDemoModel {
     ///     to a compact pill (alternate variant) and tapping again restores it.
     ///   - steps: Number of progress updates, 150 ms apart. Defaults to
     ///     about 6 s (12 s when minimizable); the tour uses fewer.
-    func simulateUpload(minimizable: Bool, steps: Int? = nil) {
+    ///   - draggable: When `true`, the banner can be dragged out of the way
+    ///     while the upload keeps running.
+    func simulateUpload(minimizable: Bool, steps: Int? = nil, draggable: Bool = false) {
         guard let token = show(
             LucidBannerPayload(
                 title: "Uploading…",
@@ -321,7 +323,8 @@ extension BannerDemoModel {
                 imageColor: .blue,
                 vPosition: .top,
                 verticalMargin: 8,
-                horizontalLayout: .stretch(margins: 12)
+                horizontalLayout: .stretch(margins: 12),
+                draggable: draggable
             ),
             name: minimizable ? "Minimizable upload" : "Upload",
             minimizable: minimizable,

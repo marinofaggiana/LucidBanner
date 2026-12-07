@@ -85,8 +85,9 @@ extension BannerDemoModel {
         case .tour:
             runTour()
         case .drag:
-            // Shows the draggable banner; drag it by hand to record the README GIF.
-            showDraggable()
+            // A draggable upload: drag it out of the way by hand to record the
+            // README GIF, while the upload keeps running.
+            simulateUpload(minimizable: false, steps: 200, draggable: true)
         }
     }
 

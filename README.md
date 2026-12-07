@@ -24,7 +24,7 @@ Author: **Marino Faggiana** • License: **MIT**
 <table>
   <tr>
     <td align="center"><img src="Docs/screenshots/tour.gif" alt="A tour of LucidBanner: an upload banner with progress that turns into a success message, a blocking Saving HUD that turns into Saved, an error banner, a fixed-width banner at the bottom, and an upload minimized to a pill that places itself clear of a floating + button" width="300" /><br /><sub>Progress and success, a blocking HUD, an error, a centered layout, and <a href="#automatic-placement">automatic placement</a> of the minimized pill.</sub></td>
-    <td align="center"><img src="Docs/screenshots/drag.gif" alt="A draggable banner dragged to the right, top, left and bottom edges of the screen, stopping at each edge so it always stays fully visible" width="300" /><br /><sub>A <a href="#dragging-and-moving">draggable banner</a> stops at every edge of the safe area.</sub></td>
+    <td align="center"><img src="Docs/screenshots/drag.gif" alt="An upload banner at the top covers the screen title; it is dragged down to show the content underneath, then back up, while its progress keeps going from 50% to 72%" width="300" /><br /><sub>Drag a <a href="#dragging-and-moving">draggable banner</a> out of the way: the upload keeps going.</sub></td>
   </tr>
 </table>
 
@@ -47,7 +47,7 @@ The screenshots come from the [demo app](#demo-app). Each one can be reproduced 
 xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
 ```
 
-`drag` only shows the draggable banner: the drag GIF is recorded by dragging it by hand.
+`drag` starts a long draggable upload: the drag GIF is recorded by dragging it by hand while the upload runs.
 
 ## Why LucidBanner
 
@@ -57,7 +57,7 @@ Most toast libraries attach the toast to the view that presents it. That works u
 - **One banner can tell the whole story.** Keep the token returned by `show` and move the same banner from progress to success or error, without dismissing it and showing a new one.
 - **It is predictable when several things happen at once.** Every request says whether to `.enqueue`, `.replace` the current banner, or `.drop`.
 - **It stays out of the way.** A minimized banner can place itself clear of tab bars, toolbars and floating buttons, including tab bars that minimize on scroll.
-- **The user can move it.** A banner can be dragged anywhere on screen, and it always stays fully visible inside the safe area, also after a rotation.
+- **The user can move it out of the way.** A long-running banner, such as a transfer, can be dragged to see the content underneath while it keeps updating, and it always stays fully visible inside the safe area, also after a rotation.
 - **It is built for Swift 6.** A main-actor API under strict concurrency, and VoiceOver announcements that do not fire on every progress update.
 
 **When another library may fit better.** LucidBanner has no built-in banner styles: you provide the SwiftUI view. If you want a ready-made look in one line of code, [AlertToast](https://github.com/elai950/AlertToast) (a SwiftUI modifier) or [Drops](https://github.com/omaralbeik/Drops) (Apple-style drops) is quicker to adopt. If you support iOS versions before 17 or want a large catalog of built-in layouts, [SwiftMessages](https://github.com/SwiftKickMobile/SwiftMessages) is a mature choice.
@@ -296,7 +296,7 @@ When `blocksTouches` is `true`, LucidBanner disables both dragging and swipe-to-
 
 ### Dragging and moving
 
-With `draggable: true` the user can drag the banner anywhere on screen with one finger. The banner stays where it is released: it does not snap back and is not dismissed. While `draggable` is `true`, the pan gesture moves the banner instead of swiping it away.
+With `draggable: true` the user can drag the banner anywhere on screen with one finger, for example to see what an upload banner covers while the upload keeps running. The banner stays where it is released: it does not snap back and is not dismissed. While `draggable` is `true`, the pan gesture moves the banner instead of swiping it away.
 
 The whole banner always stays inside the safe area:
 
