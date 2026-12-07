@@ -9,7 +9,7 @@
 
 # LucidBanner
 
-**Banners, toasts and progress HUDs for SwiftUI apps on iOS.** You write the banner as an ordinary SwiftUI view; LucidBanner shows it above your whole interface, queues it, updates it live and dismisses it.
+**Banners, toasts and progress HUDs for SwiftUI apps on iOS.** You write the banner as an ordinary SwiftUI view; LucidBanner shows it above your whole interface, queues it, updates it live, lets the user drag it out of the way and dismisses it.
 
 Used in production by the [Nextcloud iOS app](https://apps.apple.com/app/nextcloud/id1125420102), where it reports upload progress and shows saving HUDs.
 
@@ -294,24 +294,6 @@ let payload = LucidBannerPayload(
 
 When `blocksTouches` is `true`, LucidBanner disables both dragging and swipe-to-dismiss for that presentation, even if their payload values are `true`.
 
-### Dragging and moving
-
-With `draggable: true` the user can drag the banner anywhere on screen with one finger, for example to see what an upload banner covers while the upload keeps running. The banner stays where it is released: it does not snap back and is not dismissed. While `draggable` is `true`, the pan gesture moves the banner instead of swiping it away.
-
-The whole banner always stays inside the safe area:
-
-- **While dragging**, it stops at the top, bottom, left and right edges, even if the finger keeps going.
-- **After a size or safe-area change**, such as a rotation, Split View, or content that makes the banner taller, a moved banner is pushed back inside instead of being left off-screen.
-- **`move(toX:y:for:animated:)`** is limited the same way, so a target point near an edge never places the banner partly outside.
-
-A `.stretch` banner already spans the available width, so it can move sideways only by its margins. A banner laid out outside the safe area (`respectsSafeArea: false`) can always return to that layout position, so it never jumps when the drag starts. `resetPosition(for:animated:)` puts the banner back where the layout placed it.
-
-```swift
-// Let the user drag the active banner, then put it back later.
-banner.update(payload: LucidBannerPayload.Update(draggable: true), for: token)
-banner.resetPosition(for: token, animated: true)
-```
-
 ### Layout options
 
 ```swift
@@ -335,6 +317,24 @@ Vertical position is `.top`, `.center`, or `.bottom`. Presentation style is `.au
 ### Semantic stages
 
 `LucidBanner.Stage` is an optional semantic value for application-specific rendering or behavior. The built-in values are `.success`, `.error`, `.info`, `.warning`, `.button`, and `.placeholder`; use `.custom("value")` for your own stage. `rawValue` converts a stage to a string and `init(rawValue:)` restores known values case-insensitively, otherwise creating `.custom`.
+
+## Dragging and moving
+
+With `draggable: true` the user can drag the banner anywhere on screen with one finger, for example to see what an upload banner covers while the upload keeps running. The banner stays where it is released: it does not snap back and is not dismissed. While `draggable` is `true`, the pan gesture moves the banner instead of swiping it away.
+
+The whole banner always stays inside the safe area:
+
+- **While dragging**, it stops at the top, bottom, left and right edges, even if the finger keeps going.
+- **After a size or safe-area change**, such as a rotation, Split View, or content that makes the banner taller, a moved banner is pushed back inside instead of being left off-screen.
+- **`move(toX:y:for:animated:)`** is limited the same way, so a target point near an edge never places the banner partly outside.
+
+A `.stretch` banner already spans the available width, so it can move sideways only by its margins. A banner laid out outside the safe area (`respectsSafeArea: false`) can always return to that layout position, so it never jumps when the drag starts. `resetPosition(for:animated:)` puts the banner back where the layout placed it.
+
+```swift
+// Let the user drag the active banner, then put it back later.
+banner.update(payload: LucidBannerPayload.Update(draggable: true), for: token)
+banner.resetPosition(for: token, animated: true)
+```
 
 ## Updating an active banner
 
