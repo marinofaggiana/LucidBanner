@@ -23,8 +23,8 @@ Author: **Marino Faggiana** • License: **MIT**
 
 <table>
   <tr>
-    <td align="center"><img src="Docs/screenshots/tour.gif" alt="A tour of LucidBanner: an upload banner with progress that turns into a success message, a blocking Saving HUD that turns into Saved, an error banner, a fixed-width banner at the bottom, and an upload minimized to a pill that places itself clear of a floating + button" width="300" /><br /><sub>Progress and success, a blocking HUD, an error, a centered layout, and <a href="#automatic-placement">automatic placement</a> of the minimized pill.</sub></td>
-    <td align="center"><img src="Docs/screenshots/drag.gif" alt="An upload banner at the top covers the screen title; it is dragged down to show the content underneath, then back up, while its progress keeps going from 50% to 72%" width="300" /><br /><sub>Drag a <a href="#dragging-and-moving">draggable banner</a> out of the way: the upload keeps going.</sub></td>
+    <td align="center" valign="top" width="50%"><img src="Docs/screenshots/tour.gif" alt="A tour of LucidBanner: an upload banner with progress that turns into a success message, a blocking Saving HUD that turns into Saved, an error banner, a fixed-width banner at the bottom, and an upload minimized to a pill that places itself clear of a floating + button" width="300" /><br /><sub>Progress and success, a blocking HUD, an error, a centered layout, and <a href="#automatic-placement">automatic placement</a> of the minimized pill.</sub></td>
+    <td align="center" valign="top" width="50%"><img src="Docs/screenshots/drag.gif" alt="An upload banner at the top covers the screen title; it is dragged down and to the left and right edges to show the content underneath, then back up, while its progress keeps going" width="300" /><br /><sub>Drag a <a href="#dragging-and-moving">draggable banner</a> out of the way: the upload keeps going.</sub></td>
   </tr>
 </table>
 

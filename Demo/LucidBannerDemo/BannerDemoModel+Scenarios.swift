@@ -310,7 +310,13 @@ extension BannerDemoModel {
     ///     about 6 s (12 s when minimizable); the tour uses fewer.
     ///   - draggable: When `true`, the banner can be dragged out of the way
     ///     while the upload keeps running.
-    func simulateUpload(minimizable: Bool, steps: Int? = nil, draggable: Bool = false) {
+    ///   - horizontalLayout: The banner's horizontal layout.
+    func simulateUpload(
+        minimizable: Bool,
+        steps: Int? = nil,
+        draggable: Bool = false,
+        horizontalLayout: LucidBanner.HorizontalLayout = .stretch(margins: 12)
+    ) {
         guard let token = show(
             LucidBannerPayload(
                 title: "Uploading…",
@@ -323,7 +329,7 @@ extension BannerDemoModel {
                 imageColor: .blue,
                 vPosition: .top,
                 verticalMargin: 8,
-                horizontalLayout: .stretch(margins: 12),
+                horizontalLayout: horizontalLayout,
                 draggable: draggable
             ),
             name: minimizable ? "Minimizable upload" : "Upload",

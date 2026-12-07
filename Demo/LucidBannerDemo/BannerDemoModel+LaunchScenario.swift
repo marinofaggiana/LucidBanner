@@ -87,7 +87,12 @@ extension BannerDemoModel {
         case .drag:
             // A draggable upload: drag it out of the way by hand to record the
             // README GIF, while the upload keeps running.
-            simulateUpload(minimizable: false, steps: 200, draggable: true)
+            simulateUpload(
+                minimizable: false,
+                steps: 200,
+                draggable: true,
+                horizontalLayout: .centered(width: 320)
+            )
         }
     }
 
