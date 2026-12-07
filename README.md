@@ -9,7 +9,7 @@
 
 # LucidBanner
 
-**Banners, toasts and progress HUDs for SwiftUI apps on iOS.** You write the banner as an ordinary SwiftUI view; LucidBanner shows it above your whole interface, queues it, updates it live and dismisses it.
+**Banners, toasts and progress HUDs for SwiftUI apps on iOS.** You write the banner as an ordinary SwiftUI view; LucidBanner shows it above your whole interface, queues it, updates it live, lets the user drag it out of the way and dismisses it.
 
 Used in production by the [Nextcloud iOS app](https://apps.apple.com/app/nextcloud/id1125420102), where it reports upload progress and shows saving HUDs.
 
@@ -21,10 +21,12 @@ Author: **Marino Faggiana** • License: **MIT**
 
 ## Screenshots
 
-<p align="center">
-  <img src="Docs/screenshots/tour.gif" alt="A tour of LucidBanner: an upload banner with progress that turns into a success message, a blocking Saving HUD that turns into Saved, an error banner, a fixed-width banner at the bottom, and an upload minimized to a pill that places itself clear of a floating + button" width="300" /><br />
-  <sub>Progress and success, a blocking HUD, an error, a centered layout, and <a href="#automatic-placement">automatic placement</a> of the minimized pill.</sub>
-</p>
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%"><img src="Docs/screenshots/tour.gif" alt="A tour of LucidBanner: an upload banner with progress that turns into a success message, a blocking Saving HUD that turns into Saved, an error banner, a fixed-width banner at the bottom, and an upload minimized to a pill that places itself clear of a floating + button" width="300" /><br /><sub>Progress and success, a blocking HUD, an error, a centered layout, and <a href="#automatic-placement">automatic placement</a> of the minimized pill.</sub></td>
+    <td align="center" valign="top" width="50%"><img src="Docs/screenshots/drag.gif" alt="An upload banner at the top covers the screen title; it is dragged down and to the left and right edges to show the content underneath, then back up, while its progress keeps going" width="300" /><br /><sub>Drag a <a href="#dragging-and-moving">draggable banner</a> out of the way: the upload keeps going.</sub></td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -39,11 +41,13 @@ Author: **Marino Faggiana** • License: **MIT**
   </tr>
 </table>
 
-The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`, `tabbar`, `tour`), for example:
+The screenshots come from the [demo app](#demo-app). Each one can be reproduced by launching the demo with `-demoScenario` (`upload`, `minimized`, `hud`, `success`, `error`, `blocking`, `bottom`, `placement`, `tabbar`, `tour`, `drag`), for example:
 
 ```bash
 xcrun simctl launch booted com.marinofaggiana.LucidBannerDemo -demoScenario upload
 ```
+
+`drag` starts a long draggable upload: the drag GIF is recorded by dragging it by hand while the upload runs.
 
 ## Why LucidBanner
 
@@ -53,6 +57,7 @@ Most toast libraries attach the toast to the view that presents it. That works u
 - **One banner can tell the whole story.** Keep the token returned by `show` and move the same banner from progress to success or error, without dismissing it and showing a new one.
 - **It is predictable when several things happen at once.** Every request says whether to `.enqueue`, `.replace` the current banner, or `.drop`.
 - **It stays out of the way.** A minimized banner can place itself clear of tab bars, toolbars and floating buttons, including tab bars that minimize on scroll.
+- **The user can move it out of the way.** A long-running banner, such as a transfer, can be dragged to see the content underneath while it keeps updating, and it always stays fully visible inside the safe area, also after a rotation.
 - **It is built for Swift 6.** A main-actor API under strict concurrency, and VoiceOver announcements that do not fire on every progress update.
 
 **When another library may fit better.** LucidBanner has no built-in banner styles: you provide the SwiftUI view. If you want a ready-made look in one line of code, [AlertToast](https://github.com/elai950/AlertToast) (a SwiftUI modifier) or [Drops](https://github.com/omaralbeik/Drops) (Apple-style drops) is quicker to adopt. If you support iOS versions before 17 or want a large catalog of built-in layouts, [SwiftMessages](https://github.com/SwiftKickMobile/SwiftMessages) is a mature choice.
@@ -65,7 +70,7 @@ Most toast libraries attach the toast to the view that presents it. That works u
 - **Passive SwiftUI rendering:** the supplied SwiftUI view renders `LucidBannerState`; lifecycle logic stays in `LucidBanner`.
 - **Incremental live updates:** apply `LucidBannerPayload.Update` patches to the active banner.
 - **Flexible placement:** top, center, or bottom placement; stretch, centered, leading, and trailing horizontal layouts.
-- **Interaction controls:** optional swipe-to-dismiss, draggable banners, touch blocking, and tap callbacks.
+- **Interaction controls:** optional swipe-to-dismiss, draggable banners that always stay fully on screen, touch blocking, and tap callbacks.
 - **Presentation styles:** automatic, slide, scale, and fade transitions.
 - **Variant support:** `LucidBannerVariantCoordinator` toggles a banner between standard and alternate variants, applies a resolver-provided payload update, and repositions the active host view, either at a fixed point or automatically, away from tab bars, toolbars and floating buttons.
 
@@ -313,6 +318,24 @@ Vertical position is `.top`, `.center`, or `.bottom`. Presentation style is `.au
 
 `LucidBanner.Stage` is an optional semantic value for application-specific rendering or behavior. The built-in values are `.success`, `.error`, `.info`, `.warning`, `.button`, and `.placeholder`; use `.custom("value")` for your own stage. `rawValue` converts a stage to a string and `init(rawValue:)` restores known values case-insensitively, otherwise creating `.custom`.
 
+## Dragging and moving
+
+With `draggable: true` the user can drag the banner anywhere on screen with one finger, for example to see what an upload banner covers while the upload keeps running. The banner stays where it is released: it does not snap back and is not dismissed. While `draggable` is `true`, the pan gesture moves the banner instead of swiping it away.
+
+The whole banner always stays inside the safe area:
+
+- **While dragging**, it stops at the top, bottom, left and right edges, even if the finger keeps going.
+- **After a size or safe-area change**, such as a rotation, Split View, or content that makes the banner taller, a moved banner is pushed back inside instead of being left off-screen.
+- **`move(toX:y:for:animated:)`** is limited the same way, so a target point near an edge never places the banner partly outside.
+
+A `.stretch` banner already spans the available width, so it can move sideways only by its margins. A banner laid out outside the safe area (`respectsSafeArea: false`) can always return to that layout position, so it never jumps when the drag starts. `resetPosition(for:animated:)` puts the banner back where the layout placed it.
+
+```swift
+// Let the user drag the active banner, then put it back later.
+banner.update(payload: LucidBannerPayload.Update(draggable: true), for: token)
+banner.resetPosition(for: token, animated: true)
+```
+
 ## Updating an active banner
 
 Apply a partial patch with `LucidBannerPayload.Update`. Omitted values are unchanged. Progress is clamped to the `0...1` range; pass `Double.nan` to explicitly remove it.
@@ -502,6 +525,8 @@ banner.requestRelayout(animated: true)
 `move(toX:y:for:animated:)`, `resetPosition(for:animated:)`, `currentFrameInWindow(for:)`, `currentHostView(for:)`, and `setDraggingEnabled(_:for:)` use the active banner when their token is omitted. `currentState(for:)` returns `nil` for a stale or non-active token.
 
 `setDraggingEnabled(_:for:)` enables or disables the installed pan gesture, which handles both dragging and swipe-to-dismiss. It only overrides the gesture’s enabled state and does not change the payload. Configure dragging and swipe-to-dismiss through `Update`; subsequent payload updates reapply the effective gesture configuration.
+
+`move(toX:y:for:animated:)` keeps the whole banner inside the safe area; see [Dragging and moving](#dragging-and-moving).
 
 `setRespectsSafeArea(_:for:animated:)` updates both the active layout and `state.payload.respectsSafeArea`.
 

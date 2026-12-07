@@ -269,9 +269,6 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// Starting transform used for incremental dragging.
     private var dragStartTransform: CGAffineTransform = .identity
 
-    /// Starting frame snapshot for drag clamping.
-    private var dragStartFrameInContainer: CGRect = .zero
-
     /// Shared observable state injected into SwiftUI.
     ///
     /// This is the single source of truth for UI rendering.
@@ -598,7 +595,8 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
     /// point in window coordinates.
     ///
     /// The movement is applied as a delta transform on top of the current
-    /// transform, preserving any active drag offset.
+    /// transform, preserving any active drag offset. The target is clamped
+    /// so the whole banner stays inside the safe area.
     ///
     /// - Parameters:
     ///   - x: Target X coordinate in window space.
@@ -615,7 +613,10 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         let dx = x - currentCenter.x
         let dy = y - currentCenter.y
 
-        let targetTransform = hostView.transform.translatedBy(x: dx, y: dy)
+        let targetTransform = clampedToSafeArea(
+            hostView.transform.translatedBy(x: dx, y: dy),
+            hostView: hostView
+        )
 
         let animations = {
             hostView.transform = targetTransform
@@ -1383,6 +1384,12 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
 
         let animations = {
             window.layoutIfNeeded()
+
+            // A size or safe-area change (rotation, Split View, taller
+            // content) can push a dragged or moved banner off-screen.
+            if self.phase == .visible, self.isTranslationOnly(hostView.transform) {
+                hostView.transform = self.clampedToSafeArea(hostView.transform, hostView: hostView)
+            }
         }
 
         if animated {
@@ -1399,6 +1406,45 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
         }
 
         reportHostSizeIfChanged()
+    }
+
+    // MARK: - Internals: Safe-Area Clamping
+
+    /// Whether the transform only translates (no scale or rotation),
+    /// as drag and `move` produce. Presentation and swipe transforms
+    /// also scale and are left untouched.
+    private func isTranslationOnly(_ t: CGAffineTransform) -> Bool {
+        t.a == 1 && t.b == 0 && t.c == 0 && t.d == 1
+    }
+
+    /// Returns `transform` adjusted so the whole banner stays inside the
+    /// container's safe area.
+    ///
+    /// The position Auto Layout assigns (identity transform) is always
+    /// allowed, so a banner laid out outside the safe area
+    /// (`respectsSafeArea == false`) never jumps.
+    private func clampedToSafeArea(_ transform: CGAffineTransform, hostView: UIView) -> CGAffineTransform {
+        guard let container = hostView.superview else { return transform }
+
+        // Frame without any transform: `center` and `bounds` ignore it.
+        let size = hostView.bounds.size
+        let base = CGRect(
+            x: hostView.center.x - size.width / 2,
+            y: hostView.center.y - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
+        let safe = container.bounds.inset(by: container.safeAreaInsets)
+
+        let minX = min(safe.minX, base.minX)
+        let maxX = max(safe.maxX - size.width, base.minX)
+        let minY = min(safe.minY, base.minY)
+        let maxY = max(safe.maxY - size.height, base.minY)
+
+        var t = transform
+        t.tx = min(max(base.minX + t.tx, minX), maxX) - base.minX
+        t.ty = min(max(base.minY + t.ty, minY), maxY) - base.minY
+        return t
     }
 
     // MARK: - Internals: Host Size Observation
@@ -1529,32 +1575,15 @@ public final class LucidBanner: NSObject, UIGestureRecognizerDelegate {
 
             switch g.state {
             case .began:
-                // Capture the starting transform and frame.
+                // Capture the starting transform.
                 dragStartTransform = view.transform
-                dragStartFrameInContainer = view.frame
 
             case .changed:
-                // Apply translation relative to the starting transform.
-                var transform = dragStartTransform
+                // Apply translation relative to the starting transform,
+                // keeping the whole banner inside the safe area.
+                let transform = dragStartTransform
                     .translatedBy(x: translation.x, y: translation.y)
-
-                let proposedFrame = dragStartFrameInContainer
-                    .offsetBy(dx: 0, dy: translation.y)
-
-                // Clamp movement vertically within safe area.
-                let insets = container.safeAreaInsets
-                let minY = insets.top
-                let maxY = container.bounds.height
-                    - insets.bottom
-                    - dragStartFrameInContainer.height
-
-                if proposedFrame.minY < minY {
-                    transform.ty += (minY - proposedFrame.minY)
-                } else if proposedFrame.minY > maxY {
-                    transform.ty -= (proposedFrame.minY - maxY)
-                }
-
-                view.transform = transform
+                view.transform = clampedToSafeArea(transform, hostView: view)
                 view.alpha = 1.0
 
             case .ended, .cancelled, .failed:

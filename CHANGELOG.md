@@ -7,6 +7,18 @@ contain source-breaking changes; they are always listed under **Changed**.
 
 ## [Unreleased]
 
+### Fixed
+- A banner moved by dragging or by `move(toX:y:)` now always stays fully
+  inside the safe area. Dragging is limited on both axes (it was limited
+  only vertically), and after a size or safe-area change, such as a
+  rotation, the banner is moved back inside instead of being left
+  partly or fully off-screen. A banner whose layout position is already
+  outside the safe area (`respectsSafeArea: false`) is not moved.
+
+### Demo
+- `-demoScenario drag` starts a long draggable upload, used to record the
+  README drag GIF.
+
 ## [0.9.3] - 2026-12-04
 
 ### Fixed
