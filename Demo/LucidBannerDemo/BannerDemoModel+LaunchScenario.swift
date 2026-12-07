@@ -91,7 +91,8 @@ extension BannerDemoModel {
                 minimizable: false,
                 steps: 200,
                 draggable: true,
-                horizontalLayout: .centered(width: 320)
+                horizontalLayout: .centered(width: 220),
+                cancellable: false
             )
         }
     }

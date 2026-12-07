@@ -311,11 +311,14 @@ extension BannerDemoModel {
     ///   - draggable: When `true`, the banner can be dragged out of the way
     ///     while the upload keeps running.
     ///   - horizontalLayout: The banner's horizontal layout.
+    ///   - cancellable: When `false`, the banner has no Cancel button, so it
+    ///     fits a narrow layout.
     func simulateUpload(
         minimizable: Bool,
         steps: Int? = nil,
         draggable: Bool = false,
-        horizontalLayout: LucidBanner.HorizontalLayout = .stretch(margins: 12)
+        horizontalLayout: LucidBanner.HorizontalLayout = .stretch(margins: 12),
+        cancellable: Bool = true
     ) {
         guard let token = show(
             LucidBannerPayload(
@@ -334,7 +337,7 @@ extension BannerDemoModel {
             ),
             name: minimizable ? "Minimizable upload" : "Upload",
             minimizable: minimizable,
-            buttonTitle: "Cancel",
+            buttonTitle: cancellable ? "Cancel" : nil,
             onButtonTap: { [weak self] token in
                 self?.dismiss(token: token, reason: "Cancel button")
             }
