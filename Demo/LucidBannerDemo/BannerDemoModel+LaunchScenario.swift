@@ -30,6 +30,7 @@ extension BannerDemoModel {
         case placement
         case tabbar
         case tour
+        case drag
     }
 
     func runLaunchScenario() {
@@ -83,6 +84,9 @@ extension BannerDemoModel {
             }
         case .tour:
             runTour()
+        case .drag:
+            // Shows the draggable banner; drag it by hand to record the README GIF.
+            showDraggable()
         }
     }
 

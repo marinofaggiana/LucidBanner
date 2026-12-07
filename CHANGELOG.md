@@ -15,6 +15,10 @@ contain source-breaking changes; they are always listed under **Changed**.
   partly or fully off-screen. A banner whose layout position is already
   outside the safe area (`respectsSafeArea: false`) is not moved.
 
+### Demo
+- `-demoScenario drag` shows the draggable banner, used to record the
+  README drag GIF.
+
 ## [0.9.3] - 2026-12-04
 
 ### Fixed
