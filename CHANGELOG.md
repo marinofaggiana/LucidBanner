@@ -7,6 +7,8 @@ contain source-breaking changes; they are always listed under **Changed**.
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-07
+
 ### Fixed
 - A banner moved by dragging or by `move(toX:y:)` now always stays fully
   inside the safe area. Dragging is limited on both axes (it was limited
@@ -15,9 +17,16 @@ contain source-breaking changes; they are always listed under **Changed**.
   partly or fully off-screen. A banner whose layout position is already
   outside the safe area (`respectsSafeArea: false`) is not moved.
 
-### Demo
+### Added
+- SwiftLint configuration, with the same rules as NextcloudKit, and a
+  SwiftLint job in CI.
+
+### Demo and docs
 - `-demoScenario drag` starts a long draggable upload, used to record the
   README drag GIF.
+- The README has a *Dragging and moving* section and a drag GIF, explains
+  what LucidBanner is for and when another library may fit better, links
+  to Discussions, and shows the Swift Package Index badges.
 
 ## [0.9.3] - 2026-12-04
 
@@ -123,7 +132,8 @@ contain source-breaking changes; they are always listed under **Changed**.
 
 First tagged release.
 
-[Unreleased]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.3...HEAD
+[Unreleased]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.4...HEAD
+[0.9.4]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.3...0.9.4
 [0.9.3]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.2...0.9.3
 [0.9.2]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/marinofaggiana/LucidBanner/compare/0.9.0...0.9.1
